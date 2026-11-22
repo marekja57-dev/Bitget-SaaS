@@ -40,15 +40,15 @@ TF_OPTIONS = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"]
 MIN_ORDER_NOTIONAL_USDT = 10.0
 
 DEFAULT_TF_SETTINGS = {
-    "1m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "3m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "5m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "15m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "30m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "1h": {"ema_fast": 12, "ema_slow": 26, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "2h": {"ema_fast": 12, "ema_slow": 26, "adx_threshold": 14.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "4h": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 14.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
-    "1d": {"ema_fast": 20, "ema_slow": 50, "adx_threshold": 12.0, "rsi_period": 14, "rsi_long_min": 40.0, "rsi_long_max": 80.0, "rsi_short_min": 20.0, "rsi_short_max": 60.0, "rsi_min": 20.0, "rsi_max": 80.0},
+    "1m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 25.0, "rsi_max": 75.0},
+    "3m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 25.0, "rsi_max": 75.0},
+    "5m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 25.0, "rsi_max": 75.0},
+    "15m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 25.0, "rsi_max": 75.0},
+    "30m": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 25.0, "rsi_max": 75.0},
+    "1h": {"ema_fast": 12, "ema_slow": 26, "adx_threshold": 20.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 30.0, "rsi_max": 70.0},
+    "2h": {"ema_fast": 12, "ema_slow": 26, "adx_threshold": 18.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 30.0, "rsi_max": 70.0},
+    "4h": {"ema_fast": 9, "ema_slow": 21, "adx_threshold": 18.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 30.0, "rsi_max": 70.0},
+    "1d": {"ema_fast": 20, "ema_slow": 50, "adx_threshold": 15.0, "rsi_period": 14, "rsi_long_min": 45.0, "rsi_long_max": 75.0, "rsi_short_min": 25.0, "rsi_short_max": 55.0, "rsi_min": 30.0, "rsi_max": 70.0},
 }
 
 DEFAULTS = {
@@ -117,7 +117,9 @@ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     unsafe_allow_html=True,
 )
 
+
 # -------------------- Baza danych --------------------
+
 
 def db():
     con = sqlite3.connect(DB_PATH, timeout=20)
@@ -132,10 +134,12 @@ def db():
     con.commit()
     return con
 
+
 def password_hash(password, salt=None):
     salt = salt or secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 240000).hex()
     return f"pbkdf2${salt}${digest}"
+
 
 def verify_password(stored, password):
     if stored == password:
@@ -148,6 +152,7 @@ def verify_password(stored, password):
         return hmac.compare_digest(check, digest), False
     except Exception:
         return False, False
+
 
 def load_cfg():
     cfg = json.loads(json.dumps(DEFAULTS))
@@ -165,10 +170,12 @@ def load_cfg():
         logging.exception("Nie udało się wczytać ustawień")
     return cfg
 
+
 def save_cfg(cfg):
     with db() as con:
         con.execute("INSERT INTO settings(k,v) VALUES('main',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (json.dumps(cfg, ensure_ascii=False),))
         con.commit()
+
 
 def event(level, message):
     message = str(message)[:1500]
@@ -177,12 +184,14 @@ def event(level, message):
         con.execute("INSERT INTO events(ts,level,message) VALUES(?,?,?)", (datetime.now(timezone.utc).isoformat(), str(level), message))
         con.commit()
 
+
 def set_pair_cooldown(symbol, reason, seconds=1800):
     if not symbol:
         return
     with db() as con:
         con.execute("INSERT INTO pair_cooldowns(symbol, closed_at, reason) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET closed_at=excluded.closed_at, reason=excluded.reason", (str(symbol), time.time(), str(reason)))
         con.commit()
+
 
 def pair_cooldown_remaining(symbol, seconds=1800):
     if not symbol:
@@ -202,12 +211,14 @@ def pair_cooldown_remaining(symbol, seconds=1800):
         logging.exception("Nie udało się sprawdzić blokady pary %s", symbol)
         return int(seconds)
 
+
 def load_creds(user_id):
     if not user_id:
         return ("bitget", "", "", "")
     with db() as con:
         row = con.execute("SELECT exchange,api_key,secret,password FROM user_credentials WHERE user_id=?", (user_id,)).fetchone()
         return tuple(row) if row else ("bitget", "", "", "")
+
 
 def save_creds(user_id, exchange, api_key, secret, passphrase):
     if not user_id:
@@ -216,12 +227,23 @@ def save_creds(user_id, exchange, api_key, secret, passphrase):
         con.execute("INSERT INTO user_credentials(user_id,exchange,api_key,secret,password) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET exchange=excluded.exchange, api_key=excluded.api_key,secret=excluded.secret,password=excluded.password", (user_id, exchange, api_key, secret, passphrase))
         con.commit()
 
+
 def create_stripe_checkout_url():
     if not STRIPE_CHECKOUT_FALLBACK.startswith("https://buy.stripe.com/"):
         raise ValueError("Ustaw prawidłowy aktywny link płatności Stripe.")
     return STRIPE_CHECKOUT_FALLBACK
 
+
 # -------------------- Giełda --------------------
+
+
+def asfloat(value):
+    try:
+        number = float(value)
+        return number if np.isfinite(number) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
 
 @st.cache_resource(show_spinner=False)
 def exchange_client(ex_id, api_key, secret, passphrase, market_type):
@@ -241,11 +263,33 @@ def exchange_client(ex_id, api_key, secret, passphrase, market_type):
         opts["password"] = passphrase
     return cls(opts)
 
-@st.cache_data(ttl=30, max_entries=20, show_spinner=False)
+
+@st.cache_data(ttl=20, max_entries=500, show_spinner=False)
 def get_candles(ex_id, market_type, symbol, timeframe, limit):
     ex = exchange_client(ex_id, "", "", "", market_type)
     rows = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=int(limit))
     return pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
+
+
+def fetch_live_prices(ex, symbols):
+    prices = {}
+    clean_syms = [s for s in dict.fromkeys(symbols or []) if s]
+    for offset in range(0, len(clean_syms), 40):
+        batch = clean_syms[offset : offset + 40]
+        try:
+            tickers = ex.fetch_tickers(batch) or {}
+        except Exception:
+            tickers = {}
+        for sym in batch:
+            t = tickers.get(sym) or {}
+            px = asfloat(t.get("last") or t.get("mark") or t.get("markPrice") or t.get("close"))
+            if px <= 0 and isinstance(t.get("info"), dict):
+                info = t["info"]
+                px = asfloat(info.get("lastPr") or info.get("markPrice") or info.get("indexPrice") or info.get("close"))
+            if px > 0:
+                prices[sym] = px
+    return prices
+
 
 def indicators(df, fast, slow, rsi_period=14):
     d = df.copy()
@@ -275,6 +319,7 @@ def indicators(df, fast, slow, rsi_period=14):
     d["adx"] = dx.ewm(alpha=1 / 14, adjust=False).mean()
     return d
 
+
 def effective_tf_cfg(cfg, tf):
     base = cfg.get("tf_settings", {}).get(tf, DEFAULT_TF_SETTINGS.get(tf, DEFAULT_TF_SETTINGS["1h"]))
     fast = max(2, int(round(float(base["ema_fast"]))))
@@ -284,13 +329,14 @@ def effective_tf_cfg(cfg, tf):
         "ema_slow": slow,
         "adx_threshold": float(base["adx_threshold"]),
         "rsi_period": max(2, min(100, int(base.get("rsi_period", 14)))),
-        "rsi_long_min": float(base.get("rsi_long_min", 40.0)),
-        "rsi_long_max": float(base.get("rsi_long_max", 80.0)),
-        "rsi_short_min": float(base.get("rsi_short_min", 20.0)),
-        "rsi_short_max": float(base.get("rsi_short_max", 60.0)),
-        "rsi_min": float(base.get("rsi_min", 20.0)),
-        "rsi_max": float(base.get("rsi_max", 80.0)),
+        "rsi_long_min": float(base.get("rsi_long_min", 45.0)),
+        "rsi_long_max": float(base.get("rsi_long_max", 75.0)),
+        "rsi_short_min": float(base.get("rsi_short_min", 25.0)),
+        "rsi_short_max": float(base.get("rsi_short_max", 55.0)),
+        "rsi_min": float(base.get("rsi_min", 30.0)),
+        "rsi_max": float(base.get("rsi_max", 70.0)),
     }
+
 
 def signal_for_symbol(cfg, symbol, timeframe):
     try:
@@ -298,11 +344,11 @@ def signal_for_symbol(cfg, symbol, timeframe):
         raw = get_candles(cfg["exchange"], cfg["market_type"], symbol, timeframe, cfg["candle_limit"])
         d = indicators(raw, t["ema_fast"], t["ema_slow"], t["rsi_period"])
         if len(d) < max(35, t["ema_slow"] + 5, t["rsi_period"] + 5):
-            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": None, "adx": None, "rsi": None, "reason": "Za mało świec"}
+            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": None, "candle_close": None, "adx": None, "rsi": None, "reason": "Za mało świec"}
 
         r_prev = d.iloc[-2]
         if not all(pd.notna(r_prev[x]) and np.isfinite(float(r_prev[x])) for x in ["close", "open", "ema_fast", "ema_slow", "adx", "rsi"]):
-            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": asfloat(r_prev["close"]), "adx": None, "rsi": None, "reason": "Brak danych wskaźników"}
+            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": asfloat(r_prev["close"]), "candle_close": asfloat(r_prev["close"]), "adx": None, "rsi": None, "reason": "Brak danych wskaźników"}
 
         close_val = float(r_prev["close"])
         open_val = float(r_prev["open"])
@@ -315,22 +361,25 @@ def signal_for_symbol(cfg, symbol, timeframe):
         adx_ok = adx_val >= t["adx_threshold"]
 
         deviation_pct = abs(close_val - ema_f) / ema_f * 100.0
-        not_overextended = deviation_pct <= 6.0
+        not_overextended = deviation_pct <= 4.5
         candle_body_pct = ((close_val - open_val) / open_val) * 100.0
-        is_exhausted_top = candle_body_pct > 8.0
-        
-        long_rsi_ok = (t["rsi_long_min"] <= rsi_val <= t["rsi_long_max"])
-        short_rsi_ok = (t["rsi_short_min"] <= rsi_val <= t["rsi_short_max"])
-        
+        is_exhausted_top = candle_body_pct > 5.0
+        rsi_falling = rsi_val < float(d.iloc[-3]["rsi"]) if len(d) > 3 else True
+        rsi_rising = rsi_val > float(d.iloc[-3]["rsi"]) if len(d) > 3 else True
+        long_rsi_ok = (t["rsi_long_min"] <= rsi_val <= t["rsi_long_max"]) and (rsi_val < 70.0) and rsi_rising
+        short_rsi_ok = (t["rsi_short_min"] <= rsi_val <= t["rsi_short_max"]) and (rsi_val > 30.0) and rsi_falling
+
         reasons = []
         if not adx_ok:
             reasons.append(f"ADX {adx_val:.1f} < {t['adx_threshold']}")
         if not not_overextended:
             reasons.append(f"Zbyt duże odchylenie od EMA ({deviation_pct:.1f}%)")
+        if is_exhausted_top:
+            reasons.append(f"Świeca wyczerpana/szczytowa ({candle_body_pct:.1f}% korpusu)")
         if trend_up and not long_rsi_ok:
-            reasons.append(f"RSI LONG niespełnione ({rsi_val:.1f})")
+            reasons.append("RSI LONG niespełnione / brak rosnącego momentum")
         if trend_down and not short_rsi_ok:
-            reasons.append(f"RSI SHORT niespełnione ({rsi_val:.1f})")
+            reasons.append("RSI SHORT niespełnione / dołek lub brak spadku")
         if not trend_up and not trend_down:
             reasons.append("EMA trend neutralny")
 
@@ -342,21 +391,16 @@ def signal_for_symbol(cfg, symbol, timeframe):
             "tf": timeframe,
             "signal": "LONG" if long_ok else "SHORT" if short_ok else "NEUTRALNY",
             "price": close_val,
+            "candle_close": close_val,
             "adx": adx_val,
             "rsi": rsi_val,
             "reason": reason_str,
         }
     except Exception as exc:
-        return {"symbol": symbol, "tf": timeframe, "signal": "BŁĄD", "price": None, "adx": None, "rsi": None, "reason": str(exc)[:180]}
+        return {"symbol": symbol, "tf": timeframe, "signal": "BŁĄD", "price": None, "candle_close": None, "adx": None, "rsi": None, "reason": str(exc)[:180]}
     finally:
         gc.collect()
 
-def asfloat(value):
-    try:
-        number = float(value)
-        return number if np.isfinite(number) else 0.0
-    except (TypeError, ValueError):
-        return 0.0
 
 def balance_usdt(ex, positions=None):
     balance = ex.fetch_balance() or {}
@@ -366,6 +410,7 @@ def balance_usdt(ex, positions=None):
         balance.get("used") or {},
         balance.get("total") or {},
     )
+
     def number(*values):
         for value in values:
             try:
@@ -394,7 +439,7 @@ def balance_usdt(ex, positions=None):
             p.get("maintenanceMargin"),
             (p.get("info") or {}).get("margin"),
             (p.get("info") or {}).get("holdMargin"),
-            (p.get("info") or {}).get("initialMargin")
+            (p.get("info") or {}).get("initialMargin"),
         )
         if m is not None:
             position_margin += m
@@ -407,8 +452,10 @@ def balance_usdt(ex, positions=None):
             free = total
     return max(0.0, free), max(0.0, total)
 
+
 def active_positions(ex):
     return [p for p in (ex.fetch_positions() or []) if abs(asfloat(p.get("contracts"))) > 0]
+
 
 def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None):
     qty = float(ex.amount_to_precision(symbol, qty))
@@ -423,6 +470,7 @@ def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None)
         if not np.isfinite(notional) or notional < MIN_ORDER_NOTIONAL_USDT:
             raise ValueError(f"Wartość zlecenia {notional:.4f} USDT jest poniżej minimum 10 USDT.")
     return ex.create_order(symbol, "market", side, qty, None, {"reduceOnly": True} if reduce_only else {})
+
 
 def manage_position_exits(ex, positions, cfg):
     sl_roe = max(5.0, float(cfg.get("sl_roe", 20.0)))
@@ -471,6 +519,7 @@ def manage_position_exits(ex, positions, cfg):
             event("ERROR", f"{reason}: nie udało się zamknąć {symbol}: {exc}")
     return closed
 
+
 def manage_signal_reversals(ex, positions, all_signals, cfg):
     closed_messages = []
     for pos in positions:
@@ -489,12 +538,13 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
                     ord_res = market_order(ex, sym, close_side, qty, reduce_only=True)
                     msg = f"[REAL ODWRÓCENIE] Zamknięto {pos_side.upper()} na {sym} (Odwrócenie na {current_sig}), ID: {ord_res.get('id')}"
                     event("TRADE", msg)
-                
+
                 set_pair_cooldown(sym, "SIGNAL_REVERSAL", 1800)
                 closed_messages.append(msg)
             except Exception as exc:
                 event("ERROR", f"Nie udało się zamknąć pozycji przy odwróceniu dla {sym}: {exc}")
     return closed_messages
+
 
 def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     price = asfloat(price)
@@ -517,19 +567,16 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
         return 0.0, 0.0
     return qty, notional
 
+
 def ranked_symbols(ex, limit_count):
     now = time.time()
     limit_count = max(1, int(limit_count))
     default_type = ex.options.get("defaultType", "")
     cache_key = f"ranked_symbols:{ex.id}:{default_type}:{limit_count}"
-    cached = None
-    try:
-        cached = st.session_state.get(cache_key)
-    except Exception:
-        pass
+    cached = st.session_state.get(cache_key)
     if cached and now - cached.get("ts", 0) < 180:
         return cached["ranked"]
-    
+
     try:
         markets = ex.load_markets()
         candidates = [
@@ -541,7 +588,7 @@ def ranked_symbols(ex, limit_count):
         ]
         if not candidates:
             candidates = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "ADA/USDT"]
-        
+
         ranked = []
         for offset in range(0, len(candidates), 40):
             batch = candidates[offset : offset + 40]
@@ -557,21 +604,19 @@ def ranked_symbols(ex, limit_count):
                 if volume <= 0:
                     volume = 1000.0
                 ranked.append((symbol, volume))
-                
+
         if not ranked:
             ranked = [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0)]
-            
+
         ranked.sort(key=lambda x: x[1], reverse=True)
         ranked = ranked[:limit_count]
-        try:
-            st.session_state[cache_key] = {"ts": now, "ranked": ranked}
-        except Exception:
-            pass
+        st.session_state[cache_key] = {"ts": now, "ranked": ranked}
         gc.collect()
         return ranked
     except Exception as exc:
         logging.exception("Błąd w ranked_symbols: %s", exc)
-        return [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0), ("SOL/USDT", 500000.0), ("XRP/USDT", 500000.0)]
+        return [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0)]
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_all_usdt_symbols(ex_id, market_type):
@@ -583,7 +628,9 @@ def get_all_usdt_symbols(ex_id, market_type):
     except Exception:
         return ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "ADA/USDT"]
 
+
 # -------------------- Sesja / logowanie --------------------
+
 
 for key, default in {
     "authenticated": False,
@@ -599,15 +646,19 @@ for key, default in {
 if "session_started_at" not in st.session_state:
     st.session_state["session_started_at"] = time.time()
 
+
 def is_user_admin():
     return str(st.session_state.get("user_email", "")).strip().lower() in ADMIN_EMAILS or str(st.session_state.get("username", "")).strip().lower() == "admin"
+
 
 def is_user_paid():
     return bool(st.session_state.get("stripe_paid", 0)) or is_user_admin()
 
+
 if st.query_params.get("success") == "true":
     st.info("Powrót z płatności. Administrator potwierdzi płatność przed aktywacją dostępu.")
     st.query_params.clear()
+
 
 if not st.session_state["authenticated"]:
     st.markdown("""
@@ -667,6 +718,7 @@ if not st.session_state["authenticated"]:
                         st.error("Taki login lub adres e-mail już istnieje.")
     st.stop()
 
+
 cfg = load_cfg()
 current_user_id = st.session_state.get("user_id")
 ex_id, api_key_saved, secret_saved, passphrase_saved = load_creds(current_user_id)
@@ -707,12 +759,15 @@ with st.sidebar:
             st.session_state[key] = default
         st.rerun()
     if st.button("Wyczyść cache danych", use_container_width=True):
+        get_candles.clear()
         st.cache_data.clear()
         st.cache_resource.clear()
         st.success("Cache wyczyszczony. Odśwież stronę.")
     st.markdown('<div style="margin-top:20px; font-weight:bold; color:#D4AF37;">Bitget-SaaS Futures</div><div style="font-size:11px; color:#a9bdd7;">AUTONOMICZNY SYSTEM TRANSAKCYJNY</div>', unsafe_allow_html=True)
 
+
 # -------------------- Pulpit --------------------
+
 
 if page == "Automatyczny Skaner i Auto-Handel":
     st.markdown("<h1>Bitget-SaaS — Główny Pulpit Transakcyjny</h1>", unsafe_allow_html=True)
@@ -899,14 +954,18 @@ if page == "Automatyczny Skaner i Auto-Handel":
         ranked = ranked_symbols(ex, scan_limit_val)
         symbols = [x[0] for x in ranked]
         volume_map = dict(ranked)
-        
+        live_prices = fetch_live_prices(ex, symbols)
+
         tfs = [tf for tf in current_cfg.get("timeframes", ["4h", "1d"]) if tf in TF_OPTIONS]
 
         all_signals = []
         for symbol in symbols:
+            live_px = live_prices.get(symbol)
             for tf in tfs:
                 res = signal_for_symbol(current_cfg, symbol, tf)
                 res["volume_24h_usdt"] = volume_map.get(symbol, 0.0)
+                if live_px and live_px > 0:
+                    res["price"] = live_px
                 all_signals.append(res)
 
         all_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
@@ -916,6 +975,7 @@ if page == "Automatyczny Skaner i Auto-Handel":
             "Interwał": item["tf"],
             "Sygnał": item["signal"],
             "Cena": item["price"],
+            "Close świecy": item.get("candle_close"),
             "Wolumen 24h (USDT)": round(item["volume_24h_usdt"], 2),
             "ADX": round(item["adx"], 1) if item["adx"] is not None else 0.0,
             "RSI": round(item["rsi"], 1) if item["rsi"] is not None else 0.0,
@@ -958,11 +1018,14 @@ if page == "Automatyczny Skaner i Auto-Handel":
         except Exception as exc:
             st.error(f"Zamknięcie awaryjne nie powiodło się: {exc}")
 
+    # PEWNY MECHANIZM AUTOMATYCZNEGO ODŚWIEŻANIA STRONY (BEZ ZAWASZCZANIA FRAGMENTÓW)
     if cfg.get("auto_refresh", True):
         time.sleep(refresh_sec)
         st.rerun()
 
+
 # -------------------- Ustawienia strategii --------------------
+
 
 if page == "Ustawienia Strategii":
     st.subheader("Ustawienia strategii i ryzyka")
@@ -1004,14 +1067,14 @@ if page == "Ustawienia Strategii":
         with r1:
             rsi_period = st.number_input("RSI okres", 2, 100, int(base.get("rsi_period", 14)), 1, key=f"rsi_period_{selected_tf}")
         with r2:
-            rsi_long_min = st.number_input("RSI LONG — minimum", 0.0, 100.0, float(base.get("rsi_long_min", 40.0)), 1.0, key=f"rsi_long_min_{selected_tf}")
+            rsi_long_min = st.number_input("RSI LONG — minimum", 0.0, 100.0, float(base.get("rsi_long_min", 45.0)), 1.0, key=f"rsi_long_min_{selected_tf}")
         with r3:
-            rsi_long_max = st.number_input("RSI LONG — maksimum", 0.0, 100.0, float(base.get("rsi_long_max", 80.0)), 1.0, key=f"rsi_long_max_{selected_tf}")
+            rsi_long_max = st.number_input("RSI LONG — maksimum", 0.0, 100.0, float(base.get("rsi_long_max", 75.0)), 1.0, key=f"rsi_long_max_{selected_tf}")
         r4, r5 = st.columns(2)
         with r4:
-            rsi_short_min = st.number_input("RSI SHORT — minimum", 0.0, 100.0, float(base.get("rsi_short_min", 20.0)), 1.0, key=f"rsi_short_min_{selected_tf}")
+            rsi_short_min = st.number_input("RSI SHORT — minimum", 0.0, 100.0, float(base.get("rsi_short_min", 25.0)), 1.0, key=f"rsi_short_min_{selected_tf}")
         with r5:
-            rsi_short_max = st.number_input("RSI SHORT — maksimum", 0.0, 100.0, float(base.get("rsi_short_max", 60.0)), 1.0, key=f"rsi_short_max_{selected_tf}")
+            rsi_short_max = st.number_input("RSI SHORT — maksimum", 0.0, 100.0, float(base.get("rsi_short_max", 55.0)), 1.0, key=f"rsi_short_max_{selected_tf}")
 
         save = st.form_submit_button("ZAPISZ USTAWIENIA", use_container_width=True)
         if save:
@@ -1047,17 +1110,20 @@ if page == "Ustawienia Strategii":
                     "rsi_long_max": float(rsi_long_max),
                     "rsi_short_min": float(rsi_short_min),
                     "rsi_short_max": float(rsi_short_max),
-                    "rsi_min": float(base.get("rsi_min", 20.0)),
-                    "rsi_max": float(base.get("rsi_max", 80.0)),
+                    "rsi_min": float(base.get("rsi_min", 30.0)),
+                    "rsi_max": float(base.get("rsi_max", 70.0)),
                 }
                 save_cfg(cfg)
+                exchange_client.clear()
+                get_candles.clear()
                 st.cache_data.clear()
-                st.cache_resource.clear()
                 gc.collect()
                 st.success("Zapisano ustawienia.")
                 st.rerun()
 
+
 # -------------------- Połączenie API --------------------
+
 
 if page == "Połączenie API":
     st.subheader("Połączenie z giełdą")
@@ -1072,11 +1138,13 @@ if page == "Połączenie API":
                 st.error("Musisz być zalogowany, aby zapisać klucze.")
             else:
                 save_creds(current_user_id, exchange_choice, api_key_input.strip(), secret_input.strip(), passphrase_input.strip())
-                st.cache_resource.clear()
+                exchange_client.clear()
                 st.success("Klucze API zostały zapisane pomyślnie.")
                 st.rerun()
 
+
 # -------------------- Dziennik --------------------
+
 
 if page == "Dziennik":
     st.subheader("Dziennik zdarzeń i transakcji bota")
@@ -1101,7 +1169,9 @@ if page == "Dziennik":
     except Exception as exc:
         st.error(f"Nie udało się wczytać dziennika: {exc}")
 
+
 # -------------------- Regulamin i Instrukcja --------------------
+
 
 if page == "Regulamin i Instrukcja":
     st.subheader("Regulamin i Instrukcja Obsługi")
@@ -1115,7 +1185,9 @@ if page == "Regulamin i Instrukcja":
     - Auto-Trade: Po włączeniu bot sam dba o otwieranie i zamykanie pozycji 24/7.
     """)
 
+
 # -------------------- Panel Administratora --------------------
+
 
 if page == "Panel Administratora" and is_user_admin():
     st.subheader("Panel Administratora - Zarządzanie Użytkownikami")
@@ -1137,7 +1209,9 @@ if page == "Panel Administratora" and is_user_admin():
     except Exception as exc:
         st.error(f"Błąd panelu admina: {exc}")
 
+
 # -------------------- AUTONOMICZNY WĄTEK TŁA (24/7 na Hetznerze) --------------------
+
 
 def background_loop():
     while True:
@@ -1146,16 +1220,16 @@ def background_loop():
             cfg = load_cfg()
             if not cfg.get("auto_trade", False):
                 continue
-         
+
             with db() as con:
                 cred = con.execute("SELECT user_id, exchange, api_key, secret, password FROM user_credentials WHERE api_key IS NOT NULL AND api_key != '' LIMIT 1").fetchone()
-         
+
             if not cred:
                 continue
-         
+
             ex_id_bg = cred["exchange"] or cfg["exchange"]
             client = exchange_client(ex_id_bg, cred["api_key"], cred["secret"], cred["password"], cfg["market_type"])
-         
+
             active = active_positions(client)
             if not cfg.get("paper_mode", True) and active:
                 for msg in manage_position_exits(client, active, cfg):
@@ -1166,17 +1240,21 @@ def background_loop():
             ranked = ranked_symbols(client, scan_limit)
             symbols = [x[0] for x in ranked]
             volume_map = dict(ranked)
-            
+            live_prices = fetch_live_prices(client, symbols)
+
             tfs = [tf for tf in cfg.get("timeframes", ["4h", "1d"]) if tf in TF_OPTIONS]
-         
+
             all_signals = {}
             valid_signals = []
 
             for symbol in symbols:
+                live_px = live_prices.get(symbol)
                 for tf in tfs:
                     res = signal_for_symbol(cfg, symbol, tf)
                     res["volume_24h_usdt"] = volume_map.get(symbol, 0.0)
-                    
+                    if live_px and live_px > 0:
+                        res["price"] = live_px
+
                     if symbol not in all_signals:
                         all_signals[symbol] = res["signal"]
                     elif res["signal"] in ("LONG", "SHORT"):
@@ -1190,32 +1268,33 @@ def background_loop():
             active = active_positions(client)
             max_pos = int(cfg.get("max_positions", 3))
 
+            # PRIORYTET WOLUMENU W TLE: Najpierw największy wolumen 24h
             valid_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
-         
+
             seen_symbols = set()
             unique_signals = []
             for s in valid_signals:
                 if s["symbol"] not in seen_symbols and s["symbol"] in symbols:
                     seen_symbols.add(s["symbol"])
                     unique_signals.append(s)
-         
+
             for item in unique_signals:
                 current_positions = active_positions(client)
                 if len(current_positions) >= max_pos:
                     break
                 sym = item["symbol"]
                 sig = item["signal"]
-                price = item["price"]
-                
+                price = live_prices.get(sym) or item["price"]
+
                 if any(p.get("symbol") == sym for p in current_positions):
                     continue
                 if pair_cooldown_remaining(sym) > 0:
                     continue
-                    
+
                 free, total = balance_usdt(client, current_positions)
                 if free < MIN_ORDER_NOTIONAL_USDT:
                     continue
-                    
+
                 qty, notional = calc_qty(client, sym, total, free, price, cfg)
                 if qty > 0 and notional >= MIN_ORDER_NOTIONAL_USDT:
                     try:
@@ -1234,8 +1313,8 @@ def background_loop():
         finally:
             gc.collect()
 
+
 if "bg_thread_started" not in st.session_state:
     st.session_state["bg_thread_started"] = True
     t = threading.Thread(target=background_loop, daemon=True)
     t.start()
-
