@@ -4,17 +4,16 @@ import hmac
 import json
 import logging
 import os
-import pathlib
 from pathlib import Path
 import secrets
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
 import streamlit as st
-import threading
 
 try:
     import ccxt
@@ -62,6 +61,7 @@ DEFAULTS = {
     "sl_roe": 20.0,
     "tp_roe": 40.0,
     "enable_roe": True,
+    "close_on_neutral": True,
     "timeframes": ["4h", "1d"],
     "tf_settings": DEFAULT_TF_SETTINGS,
     "auto_refresh": True,
@@ -72,7 +72,189 @@ DEFAULTS = {
     "allow_short": True,
     "allow_long": True,
     "scan_limit_count": 10,
+    "lang": "pl",
 }
+
+I18N = {
+    "pl": {
+        "brand_sub": "Autonomiczny System Transakcyjny",
+        "welcome": "Witaj",
+        "nav_label": "NAWIGACJA",
+        "page_scanner": "Automatyczny Skaner i Auto-Handel",
+        "page_strategy": "Ustawienia Strategii",
+        "page_api": "Połączenie API",
+        "page_logs": "Dziennik",
+        "page_guide": "Regulamin i Instrukcja",
+        "page_admin": "Panel Administratora",
+        "admin_full_access": "Administrator - pełny dostęp",
+        "sub_active": "Subskrypcja aktywna",
+        "sub_unpaid": "Subskrypcja nieopłacona",
+        "pay_sub": "OPŁAĆ SUBSKRYPCJĘ (49 PLN)",
+        "pay_note": "Po płatności administrator potwierdza transakcję.",
+        "logout": "Wyloguj",
+        "clear_cache": "Wyczyść cache danych",
+        "cache_cleared": "Cache wyczyszczony. Odśwież stronę.",
+        "login_tab": "Zaloguj się",
+        "reg_tab": "Załóż konto i subskrypcję",
+        "login_user": "Nazwa użytkownika / e-mail",
+        "login_pass": "Hasło",
+        "login_btn": "ZALOGUJ SIĘ",
+        "login_err": "Nieprawidłowy login lub hasło.",
+        "reg_title": "Rejestracja - 49 PLN / miesiąc",
+        "reg_user": "Nazwa użytkownika",
+        "reg_email": "Adres e-mail",
+        "reg_pass": "Hasło",
+        "reg_plan": "Subskrypcja",
+        "reg_btn": "ZAREJESTRUJ SIĘ",
+        "reg_missing": "Uzupełnij login, e-mail i hasło.",
+        "reg_bad_email": "Podaj prawidłowy adres e-mail.",
+        "reg_ok": "Konto utworzone. Zaloguj się, a następnie opłać subskrypcję.",
+        "reg_exists": "Taki login lub adres e-mail już istnieje.",
+        "dashboard_h1": "Bitget-SaaS — Główny Pulpit Transakcyjny",
+        "quick_panel": "Szybki Panel: Automat / Tryb Ręczny",
+        "autotrader_lbl": "Status Autohandlu",
+        "autotrader_on": "WŁĄCZONY (Bot sam otwiera pozycje)",
+        "autotrader_on_note": "Tryb automatycznego skanowania i handlu jest aktywny.",
+        "autotrader_off": "WYŁĄCZONY (Działa tylko tryb ręczny)",
+        "autotrader_off_note": "Możesz bezpiecznie handlować ręcznie z poziomu panelu poniżej.",
+        "stop_autotrader": "Zatrzymaj autohandel (Przejdź na tryb ręczny)",
+        "start_autotrader": "Włącz autohandel (Automatyczne wejścia)",
+        "exec_mode_lbl": "Tryb Wykonania",
+        "mode_paper": "Tryb: PAPER (Symulacja)",
+        "mode_real": "Tryb: REAL (Prawdziwe środki)",
+        "mode_note": "Możesz w każdej chwili przełączyć tryb symulacji na rzeczywisty.",
+        "toggle_mode": "Zmień tryb Paper / Real",
+        "adv_mode": "Zaawansowane ustawienia trybu pracy",
+        "close_neutral_chk": "Zamykaj pozycję przy zmianie trendu na NEUTRALNY",
+        "close_neutral_help": "Gdy sygnał dla otwartej pozycji przestaje potwierdzać trend (np. przechodzi w NEUTRALNY lub przeciwny), pozycja zostaje zamknięta.",
+        "m_balance": "Saldo / wolne środki",
+        "m_balance_note": "Saldo całkowite / dostępne",
+        "m_pnl": "Niezrealizowany PnL",
+        "m_pnl_note": "Łączny PnL otwartych pozycji",
+        "m_pos": "Otwarte pozycje",
+        "m_pos_note": "Margin w użyciu",
+        "m_time": "Czas sesji",
+        "m_time_note": "Odświeżanie co",
+        "active_pos_h3": "Aktywne pozycje na giełdzie",
+        "no_pos": "Brak otwartych pozycji.",
+        "no_api_warn": "Brak połączenia API - podaj klucze w zakładce Połączenie API.",
+        "manual_h3": "Ręczny Panel Sterowania (Wszystkie pary z giełdy)",
+        "manual_cap": "Wybierz dowolną parę z listy i zdecyduj sam, czy wchodzisz w LONG czy SHORT, całkowicie ręcznie.",
+        "scanner_h3": "Skaner Rynku (Ustawiony rygorystycznie według wolumenu)",
+        "scanner_h4": "Zestawienie skanera (Posortowane ściśle wg największego wolumenu)",
+        "kill_h3": "Awaryjne zamknięcie wszystkich pozycji",
+        "kill_warn": "To polecenie wysyła prawdziwe zlecenia rynkowe.",
+        "kill_btn": "ZAMKNIJ WSZYSTKIE POZYCJE",
+        "admin_h3": "Panel Administratora - Zarządzanie Użytkownikami",
+        "admin_activate_lbl": "ID użytkownika do aktywacji subskrypcji",
+        "admin_activate_btn": "Aktywuj subskrypcję dla wybranego ID",
+        "admin_delete_h4": "Zamknij / usuń konto użytkownika",
+        "admin_delete_lbl": "ID użytkownika do trwałego zamknięcia konta",
+        "admin_delete_confirm": "Potwierdzam bezpowrotne zamknięcie i usunięcie tego konta",
+        "admin_delete_btn": "Zamknij i usuń konto",
+        "admin_delete_self_err": "Nie możesz zamknąć własnego konta administratora ani konta głównego admin.",
+        "admin_delete_missing": "Zaznacz pole potwierdzenia przed zamknięciem konta.",
+        "admin_delete_not_found": "Nie znaleziono użytkownika o podanym ID.",
+        "admin_delete_ok": "Zamknięto i usunięto konto użytkownika ID:",
+        "lang_label": "Język / Language",
+    },
+    "en": {
+        "brand_sub": "Autonomous Trading System",
+        "welcome": "Welcome",
+        "nav_label": "NAVIGATION",
+        "page_scanner": "Auto Scanner & Auto-Trading",
+        "page_strategy": "Strategy Settings",
+        "page_api": "API Connection",
+        "page_logs": "Activity Log",
+        "page_guide": "Terms & Guide",
+        "page_admin": "Admin Panel",
+        "admin_full_access": "Administrator - full access",
+        "sub_active": "Subscription active",
+        "sub_unpaid": "Subscription unpaid",
+        "pay_sub": "PAY SUBSCRIPTION (49 PLN)",
+        "pay_note": "Administrator confirms payment after checkout.",
+        "logout": "Log out",
+        "clear_cache": "Clear data cache",
+        "cache_cleared": "Cache cleared. Refresh the page.",
+        "login_tab": "Sign in",
+        "reg_tab": "Create account & subscription",
+        "login_user": "Username / e-mail",
+        "login_pass": "Password",
+        "login_btn": "SIGN IN",
+        "login_err": "Invalid username or password.",
+        "reg_title": "Registration - 49 PLN / month",
+        "reg_user": "Username",
+        "reg_email": "E-mail address",
+        "reg_pass": "Password",
+        "reg_plan": "Subscription",
+        "reg_btn": "REGISTER",
+        "reg_missing": "Please fill in username, e-mail, and password.",
+        "reg_bad_email": "Please enter a valid e-mail address.",
+        "reg_ok": "Account created. Sign in and pay for your subscription.",
+        "reg_exists": "Username or e-mail already exists.",
+        "dashboard_h1": "Bitget-SaaS — Main Trading Dashboard",
+        "quick_panel": "Quick Panel: Auto / Manual Mode",
+        "autotrader_lbl": "Auto-Trading Status",
+        "autotrader_on": "ENABLED (Bot opens positions automatically)",
+        "autotrader_on_note": "Automatic scanning and trading mode is active.",
+        "autotrader_off": "DISABLED (Manual mode only)",
+        "autotrader_off_note": "You can safely trade manually using the panel below.",
+        "stop_autotrader": "Stop Auto-Trade (Switch to Manual Mode)",
+        "start_autotrader": "Enable Auto-Trade (Automatic Entries)",
+        "exec_mode_lbl": "Execution Mode",
+        "mode_paper": "Mode: PAPER (Simulation)",
+        "mode_real": "Mode: REAL (Live Funds)",
+        "mode_note": "Switch between simulation and live execution at any time.",
+        "toggle_mode": "Switch Paper / Real Mode",
+        "adv_mode": "Advanced Execution Mode Settings",
+        "close_neutral_chk": "Close position when trend turns NEUTRAL",
+        "close_neutral_help": "When an open position's signal no longer confirms its trend (e.g., turns NEUTRAL or opposite), the position is closed.",
+        "m_balance": "Balance / free margin",
+        "m_balance_note": "Total / available balance",
+        "m_pnl": "Unrealized PnL",
+        "m_pnl_note": "Total PnL of open positions",
+        "m_pos": "Open positions",
+        "m_pos_note": "Margin in use",
+        "m_time": "Session time",
+        "m_time_note": "Refresh every",
+        "active_pos_h3": "Active Exchange Positions",
+        "no_pos": "No open positions.",
+        "no_api_warn": "No API connection - add keys in the API Connection tab.",
+        "manual_h3": "Manual Control Panel (All Exchange Pairs)",
+        "manual_cap": "Choose any pair from the list and decide manually whether to open LONG or SHORT.",
+        "scanner_h3": "Market Scanner (Strictly Sorted by Volume)",
+        "scanner_h4": "Scanner Overview (Sorted strictly by highest 24h volume)",
+        "kill_h3": "Emergency Close All Positions",
+        "kill_warn": "This command sends live market orders.",
+        "kill_btn": "CLOSE ALL POSITIONS",
+        "admin_h3": "Admin Panel - User Management",
+        "admin_activate_lbl": "User ID to activate subscription",
+        "admin_activate_btn": "Activate subscription for selected ID",
+        "admin_delete_h4": "Close / delete user account",
+        "admin_delete_lbl": "User ID to permanently close account",
+        "admin_delete_confirm": "I confirm permanent closure and deletion of this account",
+        "admin_delete_btn": "Close and delete account",
+        "admin_delete_self_err": "You cannot close your own administrator account or the primary admin account.",
+        "admin_delete_missing": "Tick the confirmation checkbox before closing the account.",
+        "admin_delete_not_found": "No user found with the given ID.",
+        "admin_delete_ok": "Closed and deleted user account ID:",
+        "lang_label": "Język / Language",
+    },
+}
+
+_BG_RANKED_CACHE: dict[str, tuple[float, list]] = {}
+_BG_LOCK = threading.Lock()
+
+
+def get_lang() -> str:
+    lang = str(st.session_state.get("lang") or DEFAULTS["lang"]).lower()
+    return lang if lang in I18N else "pl"
+
+
+def tr(key: str) -> str:
+    lang = get_lang()
+    return I18N.get(lang, I18N["pl"]).get(key, I18N["pl"].get(key, key))
+
 
 st.markdown(
     """<style>
@@ -119,7 +301,6 @@ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 
 
 # -------------------- Baza danych --------------------
-
 
 def db():
     con = sqlite3.connect(DB_PATH, timeout=20)
@@ -228,6 +409,23 @@ def save_creds(user_id, exchange, api_key, secret, passphrase):
         con.commit()
 
 
+def delete_user_account(target_uid: int) -> tuple[bool, str]:
+    with db() as con:
+        row = con.execute("SELECT id, username, email FROM users WHERE id=?", (int(target_uid),)).fetchone()
+        if not row:
+            return False, tr("admin_delete_not_found")
+        uname = str(row["username"] or "").strip().lower()
+        uemail = str(row["email"] or "").strip().lower()
+        active_uid = st.session_state.get("user_id")
+        if (active_uid is not None and int(active_uid) == int(target_uid)) or uname == "admin" or uemail in ADMIN_EMAILS:
+            return False, tr("admin_delete_self_err")
+        con.execute("DELETE FROM user_credentials WHERE user_id=?", (int(target_uid),))
+        con.execute("DELETE FROM users WHERE id=?", (int(target_uid),))
+        con.commit()
+    event("ADMIN", f"Usunięto konto użytkownika id={target_uid} ({row['username']})")
+    return True, f"{tr('admin_delete_ok')} {target_uid} ({row['username']})"
+
+
 def create_stripe_checkout_url():
     if not STRIPE_CHECKOUT_FALLBACK.startswith("https://buy.stripe.com/"):
         raise ValueError("Ustaw prawidłowy aktywny link płatności Stripe.")
@@ -235,7 +433,6 @@ def create_stripe_checkout_url():
 
 
 # -------------------- Giełda --------------------
-
 
 def asfloat(value):
     try:
@@ -520,7 +717,47 @@ def manage_position_exits(ex, positions, cfg):
     return closed
 
 
+def manage_neutral_exits(ex, positions, all_signals, cfg):
+    """Zamyka pozycję, gdy sygnał przestaje potwierdzać trend (np. przechodzi w NEUTRALNY lub przeciwny)."""
+    closed_messages = []
+    if not bool(cfg.get("close_on_neutral", True)):
+        return closed_messages
+
+    for pos in positions:
+        sym = pos.get("symbol")
+        pos_side = str(pos.get("side") or "").lower()
+        qty = abs(asfloat(pos.get("contracts")))
+        if not sym or qty <= 0 or pos_side not in ("long", "short"):
+            continue
+        if sym not in all_signals:
+            continue
+
+        current_sig = all_signals.get(sym, "NEUTRALNY")
+        should_close = (pos_side == "long" and current_sig != "LONG") or (pos_side == "short" and current_sig != "SHORT")
+        if not should_close:
+            continue
+
+        close_side = "sell" if pos_side == "long" else "buy"
+        try:
+            if cfg.get("paper_mode", True):
+                msg = f"[PAPER NEUTRAL/EXIT] Zamknięto {pos_side.upper()} na {sym} (sygnał: {current_sig})"
+                event("TRADE", msg)
+            else:
+                ord_res = market_order(ex, sym, close_side, qty, reduce_only=True)
+                msg = f"[REAL NEUTRAL/EXIT] Zamknięto {pos_side.upper()} na {sym} (sygnał: {current_sig}), ID: {ord_res.get('id')}"
+                event("TRADE", msg)
+
+            set_pair_cooldown(sym, f"SIGNAL_{current_sig}", 1800)
+            closed_messages.append(msg)
+        except Exception as exc:
+            event("ERROR", f"Nie udało się zamknąć pozycji ({current_sig}) dla {sym}: {exc}")
+    return closed_messages
+
+
 def manage_signal_reversals(ex, positions, all_signals, cfg):
+    if bool(cfg.get("close_on_neutral", True)):
+        return manage_neutral_exits(ex, positions, all_signals, cfg)
+
     closed_messages = []
     for pos in positions:
         sym = pos.get("symbol")
@@ -568,14 +805,21 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     return qty, notional
 
 
-def ranked_symbols(ex, limit_count):
+def ranked_symbols(ex, limit_count, from_bg=False):
     now = time.time()
     limit_count = max(1, int(limit_count))
     default_type = ex.options.get("defaultType", "")
     cache_key = f"ranked_symbols:{ex.id}:{default_type}:{limit_count}"
-    cached = st.session_state.get(cache_key)
-    if cached and now - cached.get("ts", 0) < 180:
-        return cached["ranked"]
+
+    if from_bg:
+        with _BG_LOCK:
+            cached = _BG_RANKED_CACHE.get(cache_key)
+            if cached and now - cached[0] < 180:
+                return cached[1]
+    else:
+        cached = st.session_state.get(cache_key)
+        if cached and now - cached.get("ts", 0) < 180:
+            return cached["ranked"]
 
     try:
         markets = ex.load_markets()
@@ -610,7 +854,11 @@ def ranked_symbols(ex, limit_count):
 
         ranked.sort(key=lambda x: x[1], reverse=True)
         ranked = ranked[:limit_count]
-        st.session_state[cache_key] = {"ts": now, "ranked": ranked}
+        if from_bg:
+            with _BG_LOCK:
+                _BG_RANKED_CACHE[cache_key] = (now, ranked)
+        else:
+            st.session_state[cache_key] = {"ts": now, "ranked": ranked}
         gc.collect()
         return ranked
     except Exception as exc:
@@ -631,7 +879,6 @@ def get_all_usdt_symbols(ex_id, market_type):
 
 # -------------------- Sesja / logowanie --------------------
 
-
 for key, default in {
     "authenticated": False,
     "logged_in": False,
@@ -639,6 +886,7 @@ for key, default in {
     "user_id": None,
     "stripe_paid": 0,
     "user_email": "",
+    "lang": "pl",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -659,21 +907,23 @@ if st.query_params.get("success") == "true":
     st.info("Powrót z płatności. Administrator potwierdzi płatność przed aktywacją dostępu.")
     st.query_params.clear()
 
-
 if not st.session_state["authenticated"]:
-    st.markdown("""
+    lang_choice = st.selectbox(tr("lang_label"), ["pl", "en"], index=0 if get_lang() == "pl" else 1, key="login_lang_select")
+    st.session_state["lang"] = lang_choice
+
+    st.markdown(f"""
     <div class="brand-box">
     <div class="brand">Bitget-SaaS</div>
-    <div class="brand-sub">Autonomiczny System Transakcyjny</div>
+    <div class="brand-sub">{tr("brand_sub")}</div>
     </div>
     """, unsafe_allow_html=True)
 
-    login_tab, reg_tab = st.tabs(["Zaloguj się", "Załóż konto i subskrypcję"])
+    login_tab, reg_tab = st.tabs([tr("login_tab"), tr("reg_tab")])
     with login_tab:
         with st.form("login_form"):
-            login_name = st.text_input("Nazwa użytkownika / e-mail")
-            login_pass = st.text_input("Hasło", type="password")
-            submit_login = st.form_submit_button("ZALOGUJ SIĘ", use_container_width=True)
+            login_name = st.text_input(tr("login_user"))
+            login_pass = st.text_input(tr("login_pass"), type="password")
+            submit_login = st.form_submit_button(tr("login_btn"), use_container_width=True)
             if submit_login:
                 with db() as con:
                     row = con.execute("SELECT id,password,stripe_paid,email,username FROM users WHERE username=? OR email=?", (login_name.strip(), login_name.strip().lower())).fetchone()
@@ -694,60 +944,64 @@ if not st.session_state["authenticated"]:
                     )
                     st.rerun()
                 else:
-                    st.error("Nieprawidłowy login lub hasło.")
+                    st.error(tr("login_err"))
     with reg_tab:
-        st.subheader("Rejestracja - 49 PLN / miesiąc")
+        st.subheader(tr("reg_title"))
         with st.form("reg_form"):
-            reg_user = st.text_input("Nazwa użytkownika")
-            reg_email = st.text_input("Adres e-mail")
-            reg_pass = st.text_input("Hasło", type="password")
-            reg_plan = st.selectbox("Subskrypcja", ["Pro Trader (49 PLN / miesiąc)", "VIP SaaS (Roczny)"])
-            submit_reg = st.form_submit_button("ZAREJESTRUJ SIĘ", use_container_width=True)
+            reg_user = st.text_input(tr("reg_user"))
+            reg_email = st.text_input(tr("reg_email"))
+            reg_pass = st.text_input(tr("reg_pass"), type="password")
+            reg_plan = st.selectbox(tr("reg_plan"), ["Pro Trader (49 PLN / miesiąc)", "VIP SaaS (Roczny)"])
+            submit_reg = st.form_submit_button(tr("reg_btn"), use_container_width=True)
             if submit_reg:
                 if not reg_user.strip() or not reg_pass.strip() or not reg_email.strip():
-                    st.error("Uzupełnij login, e-mail i hasło.")
+                    st.error(tr("reg_missing"))
                 elif "@" not in reg_email or "." not in reg_email.rsplit("@", 1)[-1]:
-                    st.error("Podaj prawidłowy adres e-mail.")
+                    st.error(tr("reg_bad_email"))
                 else:
                     try:
                         with db() as con:
                             con.execute("INSERT INTO users(username,password,subscription,stripe_paid,email) VALUES(?,?,?,0,?)", (reg_user.strip(), password_hash(reg_pass), reg_plan, reg_email.strip().lower()))
                             con.commit()
-                        st.success("Konto utworzone. Zaloguj się, a następnie opłać subskrypcję.")
+                        st.success(tr("reg_ok"))
                     except sqlite3.IntegrityError:
-                        st.error("Taki login lub adres e-mail już istnieje.")
+                        st.error(tr("reg_exists"))
     st.stop()
-
 
 cfg = load_cfg()
 current_user_id = st.session_state.get("user_id")
 ex_id, api_key_saved, secret_saved, passphrase_saved = load_creds(current_user_id)
 
 with st.sidebar:
-    st.markdown(f'<div class="brand" style="font-size:24px;">Bitget-SaaS</div><div style="color:#b9c9df; margin-bottom:15px;">Witaj, {st.session_state["username"]}</div>', unsafe_allow_html=True)
+    lang_choice = st.selectbox(tr("lang_label"), ["pl", "en"], index=0 if get_lang() == "pl" else 1, key="sidebar_lang_select")
+    if lang_choice != st.session_state.get("lang"):
+        st.session_state["lang"] = lang_choice
+        st.rerun()
+
+    st.markdown(f'<div class="brand" style="font-size:24px;">Bitget-SaaS</div><div style="color:#b9c9df; margin-bottom:15px;">{tr("welcome")}, {st.session_state["username"]}</div>', unsafe_allow_html=True)
     pages = [
-        "Automatyczny Skaner i Auto-Handel",
-        "Ustawienia Strategii",
-        "Połączenie API",
-        "Dziennik",
-        "Regulamin i Instrukcja",
+        tr("page_scanner"),
+        tr("page_strategy"),
+        tr("page_api"),
+        tr("page_logs"),
+        tr("page_guide"),
     ]
     if is_user_admin():
-        pages.append("Panel Administratora")
-    page = st.radio("NAWIGACJA", pages)
+        pages.append(tr("page_admin"))
+    page = st.radio(tr("nav_label"), pages)
     st.divider()
     if is_user_admin():
-        st.success("Administrator - pełny dostęp")
+        st.success(tr("admin_full_access"))
     if is_user_paid():
-        st.success("Subskrypcja aktywna")
+        st.success(tr("sub_active"))
     else:
-        st.warning("Subskrypcja nieopłacona")
+        st.warning(tr("sub_unpaid"))
         try:
-            st.link_button("OPŁAĆ SUBSKRYPCJĘ (49 PLN)", create_stripe_checkout_url(), use_container_width=True)
+            st.link_button(tr("pay_sub"), create_stripe_checkout_url(), use_container_width=True)
         except Exception as exc:
-            st.error(f"Błąd linku Stripe: {exc}")
-        st.caption("Po płatności administrator potwierdza transakcję.")
-    if st.button("Wyloguj", use_container_width=True):
+            st.error(f"Stripe link error: {exc}")
+        st.caption(tr("pay_note"))
+    if st.button(tr("logout"), use_container_width=True):
         for key, default in [
             ("authenticated", False),
             ("logged_in", False),
@@ -758,78 +1012,78 @@ with st.sidebar:
         ]:
             st.session_state[key] = default
         st.rerun()
-    if st.button("Wyczyść cache danych", use_container_width=True):
+    if st.button(tr("clear_cache"), use_container_width=True):
         get_candles.clear()
         st.cache_data.clear()
         st.cache_resource.clear()
-        st.success("Cache wyczyszczony. Odśwież stronę.")
-    st.markdown('<div style="margin-top:20px; font-weight:bold; color:#D4AF37;">Bitget-SaaS Futures</div><div style="font-size:11px; color:#a9bdd7;">AUTONOMICZNY SYSTEM TRANSAKCYJNY</div>', unsafe_allow_html=True)
+        st.success(tr("cache_cleared"))
+    st.markdown(f'<div style="margin-top:20px; font-weight:bold; color:#D4AF37;">Bitget-SaaS Futures</div><div style="font-size:11px; color:#a9bdd7;">{tr("brand_sub").upper()}</div>', unsafe_allow_html=True)
 
 
 # -------------------- Pulpit --------------------
 
-
-if page == "Automatyczny Skaner i Auto-Handel":
-    st.markdown("<h1>Bitget-SaaS — Główny Pulpit Transakcyjny</h1>", unsafe_allow_html=True)
-    st.markdown("### Szybki Panel: Automat / Tryb Ręczny")
+if page == tr("page_scanner"):
+    st.markdown(f"<h1>{tr('dashboard_h1')}</h1>", unsafe_allow_html=True)
+    st.markdown(f"### {tr('quick_panel')}")
     col_mode1, col_mode2 = st.columns(2)
     with col_mode1:
         if cfg.get("auto_trade", False):
-            st.markdown("""
+            st.markdown(f"""
             <div class="status-card" style="border-color: #ff4b4b !important;">
-            <div class="metric-label" style="color: #ff9999;">Status Autohandlu</div>
-            <div class="metric-value" style="color: #ffcccc; font-size: 18px;">WŁĄCZONY (Bot sam otwiera pozycje)</div>
-            <div class="metric-note">Tryb automatycznego skanowania i handlu jest aktywny.</div>
+            <div class="metric-label" style="color: #ff9999;">{tr("autotrader_lbl")}</div>
+            <div class="metric-value" style="color: #ffcccc; font-size: 18px;">{tr("autotrader_on")}</div>
+            <div class="metric-note">{tr("autotrader_on_note")}</div>
             </div>
             """, unsafe_allow_html=True)
-            if st.button("Zatrzymaj autohandel (Przejdź na tryb ręczny)", use_container_width=True):
+            if st.button(tr("stop_autotrader"), use_container_width=True):
                 cfg["auto_trade"] = False
                 save_cfg(cfg)
                 event("INFO", "Wyłączono autohandel ręcznie z pulpitu.")
-                st.success("Autohandel zatrzymany! Jesteś w trybie czysto ręcznym.")
                 st.rerun()
         else:
-            st.markdown("""
+            st.markdown(f"""
             <div class="status-card">
-            <div class="metric-label">Status Autohandlu</div>
-            <div class="metric-value" style="color: #a3ffb4; font-size: 18px;">WYŁĄCZONY (Działa tylko tryb ręczny)</div>
-            <div class="metric-note">Możesz bezpiecznie handlować ręcznie z poziomu panelu poniżej.</div>
+            <div class="metric-label">{tr("autotrader_lbl")}</div>
+            <div class="metric-value" style="color: #a3ffb4; font-size: 18px;">{tr("autotrader_off")}</div>
+            <div class="metric-note">{tr("autotrader_off_note")}</div>
             </div>
             """, unsafe_allow_html=True)
-            if st.button("Włącz autohandel (Automatyczne wejścia)", use_container_width=True):
+            if st.button(tr("start_autotrader"), use_container_width=True):
                 cfg["auto_trade"] = True
                 save_cfg(cfg)
                 event("INFO", "Włączono autohandel ręcznie z pulpitu.")
                 st.rerun()
     with col_mode2:
         current_paper = bool(cfg.get("paper_mode", True))
-        paper_label = "Tryb: PAPER (Symulacja)" if current_paper else "Tryb: REAL (Prawdziwe środki)"
+        paper_label = tr("mode_paper") if current_paper else tr("mode_real")
         paper_color = "#4ba3ff" if current_paper else "#ffc04b"
         st.markdown(f"""
         <div class="status-card" style="border-color: {paper_color} !important;">
-        <div class="metric-label">Tryb Wykonania</div>
+        <div class="metric-label">{tr("exec_mode_lbl")}</div>
         <div class="metric-value" style="font-size: 18px; color: {paper_color};">{paper_label}</div>
-        <div class="metric-note">Możesz w każdej chwili przełączyć tryb symulacji na rzeczywisty.</div>
+        <div class="metric-note">{tr("mode_note")}</div>
         </div>
         """, unsafe_allow_html=True)
-        if st.button("Zmień tryb Paper / Real", use_container_width=True):
+        if st.button(tr("toggle_mode"), use_container_width=True):
             cfg["paper_mode"] = not current_paper
             save_cfg(cfg)
             st.rerun()
 
-    with st.expander("Zaawansowane ustawienia trybu pracy", expanded=False):
+    with st.expander(tr("adv_mode"), expanded=False):
         with st.form("control_form"):
             c1, c2 = st.columns(2)
             with c1:
-                auto_trade_form = st.checkbox("Włącz automatyczny handel", value=bool(cfg["auto_trade"]))
-                paper_mode_form = st.checkbox("Tryb PAPER - bez zleceń na giełdzie", value=bool(cfg["paper_mode"]))
+                auto_trade_form = st.checkbox("Auto-Trade", value=bool(cfg["auto_trade"]))
+                paper_mode_form = st.checkbox("PAPER mode", value=bool(cfg["paper_mode"]))
+                close_neutral_form = st.checkbox(tr("close_neutral_chk"), value=bool(cfg.get("close_on_neutral", True)), help=tr("close_neutral_help"))
             with c2:
-                auto_refresh = st.checkbox("Włącz ciągłe skanowanie", value=bool(cfg["auto_refresh"]))
-                refresh_seconds = st.slider("Odstęp odświeżania (s)", 10, 120, int(cfg["refresh_seconds"]))
-            if st.form_submit_button("ZAPISZ USTAWIENIA PRACY", use_container_width=True):
+                auto_refresh = st.checkbox("Auto-refresh", value=bool(cfg["auto_refresh"]))
+                refresh_seconds = st.slider("Refresh interval (s)", 10, 120, int(cfg["refresh_seconds"]))
+            if st.form_submit_button("SAVE / ZAPISZ", use_container_width=True):
                 cfg.update(
                     auto_trade=auto_trade_form,
                     paper_mode=paper_mode_form,
+                    close_on_neutral=close_neutral_form,
                     auto_refresh=auto_refresh,
                     refresh_seconds=refresh_seconds,
                 )
@@ -857,66 +1111,66 @@ if page == "Automatyczny Skaner i Auto-Handel":
             used_margin = sum(asfloat(p.get("initialMargin") or p.get("margin")) for p in active)
             api_ok = True
         except Exception as exc:
-            st.warning(f"Błąd połączenia z giełdą / pozycjami: {exc}")
+            st.warning(f"Exchange / positions error: {exc}")
 
     def metric_card(label, value, note=""):
         st.markdown(f'<div class="metric-card"><div class="metric-label">{label}</div><div class="metric-value">{value}</div><div class="metric-note">{note}</div></div>', unsafe_allow_html=True)
 
     m1, m2, m3, m4 = st.columns(4, gap="medium")
     with m1:
-        metric_card("Saldo / wolne środki", f"{total_balance:.2f} / {free_balance:.2f} USDT", "Saldo całkowite / dostępne")
+        metric_card(tr("m_balance"), f"{total_balance:.2f} / {free_balance:.2f} USDT", tr("m_balance_note"))
     with m2:
-        metric_card("Niezrealizowany PnL", f"{session_pnl:+.2f} USDT", "Łączny PnL otwartych pozycji")
+        metric_card(tr("m_pnl"), f"{session_pnl:+.2f} USDT", tr("m_pnl_note"))
     with m3:
-        metric_card("Otwarte pozycje", f"{len(active)} / {int(current_cfg['max_positions'])}", f"Margin w użyciu: {used_margin:.2f} USDT")
+        metric_card(tr("m_pos"), f"{len(active)} / {int(current_cfg['max_positions'])}", f"{tr('m_pos_note')}: {used_margin:.2f} USDT")
     with m4:
         elapsed = max(0, int(time.time() - st.session_state["session_started_at"]))
         clock = f"{elapsed//3600:02d}:{(elapsed%3600)//60:02d}:{elapsed%60:02d}"
-        metric_card("Czas sesji", clock, f"Odświeżanie co {refresh_sec}s")
+        metric_card(tr("m_time"), clock, f"{tr('m_time_note')} {refresh_sec}s")
 
     st.divider()
-    st.markdown("### Aktywne pozycje na giełdzie")
+    st.markdown(f"### {tr('active_pos_h3')}")
     if active:
         st.dataframe(pd.DataFrame([{
             "Symbol": p.get("symbol"),
-            "Strona": str(p.get("side")).upper(),
-            "Kontrakty": p.get("contracts"),
-            "Cena wejścia": p.get("entryPrice"),
-            "Cena rynkowa (Mark)": p.get("markPrice"),
+            "Side": str(p.get("side")).upper(),
+            "Contracts": p.get("contracts"),
+            "Entry": p.get("entryPrice"),
+            "Mark": p.get("markPrice"),
             "PnL (USDT)": p.get("unrealizedPnl"),
             "Margin (USDT)": p.get("initialMargin") or p.get("margin"),
-            "Dźwignia": p.get("leverage"),
+            "Leverage": p.get("leverage"),
         } for p in active]), use_container_width=True, hide_index=True)
     elif connected and api_ok and not active:
-        st.info("Brak otwartych pozycji.")
+        st.info(tr("no_pos"))
     elif not connected:
-        st.warning("Brak połączenia API - podaj klucze w zakładce Połączenie API.")
+        st.warning(tr("no_api_warn"))
 
     st.divider()
-    st.markdown("### Ręczny Panel Sterowania (Wszystkie pary z giełdy)")
-    st.caption("Wybierz dowolną parę z listy i zdecyduj sam, czy wchodzisz w LONG czy SHORT, całkowicie ręcznie.")
+    st.markdown(f"### {tr('manual_h3')}")
+    st.caption(tr("manual_cap"))
 
     all_market_symbols = get_all_usdt_symbols(current_cfg["exchange"], current_cfg["market_type"])
     with st.form("manual_trade_form"):
         mc1, mc2, mc3 = st.columns(3)
         with mc1:
-            manual_symbol = st.selectbox("Wybierz parę kryptowalut", all_market_symbols, index=0 if all_market_symbols else 0)
+            manual_symbol = st.selectbox("Pair / Para", all_market_symbols, index=0 if all_market_symbols else 0)
         with mc2:
-            manual_amount = st.number_input("Kwota inwestycji (USDT)", min_value=10.0, max_value=5000.0, value=float(current_cfg.get("risk_usdt", 10.0)), step=5.0)
+            manual_amount = st.number_input("Amount / Kwota (USDT)", min_value=10.0, max_value=5000.0, value=float(current_cfg.get("risk_usdt", 10.0)), step=5.0)
         with mc3:
-            manual_direction = st.selectbox("Kierunek", ["LONG", "SHORT"])
+            manual_direction = st.selectbox("Direction / Kierunek", ["LONG", "SHORT"])
 
         msub1, msub2 = st.columns(2)
         with msub1:
-            submit_manual_long = st.form_submit_button("Otwórz ręczny LONG", use_container_width=True)
+            submit_manual_long = st.form_submit_button("LONG", use_container_width=True)
         with msub2:
-            submit_manual_short = st.form_submit_button("Otwórz ręczny SHORT", use_container_width=True)
+            submit_manual_short = st.form_submit_button("SHORT", use_container_width=True)
 
         if submit_manual_long or submit_manual_short:
             chosen_dir = "LONG" if submit_manual_long else "SHORT"
             sym_input = manual_symbol
             if not (api_key_saved and secret_saved):
-                st.error("Brak kluczy API! Uzupełnij je w zakładce 'Połączenie API'.")
+                st.error("Missing API keys.")
             else:
                 try:
                     live_client = exchange_client(ex_id, api_key_saved, secret_saved, passphrase_saved, current_cfg["market_type"])
@@ -925,11 +1179,11 @@ if page == "Automatyczny Skaner i Auto-Handel":
                     positions = active_positions(live_client)
                     free, total = balance_usdt(live_client, positions)
                     if free < MIN_ORDER_NOTIONAL_USDT:
-                        st.error(f"Za mało wolnych środków: {free:.2f} USDT (minimum {MIN_ORDER_NOTIONAL_USDT} USDT).")
+                        st.error(f"Insufficient free margin: {free:.2f} USDT (min {MIN_ORDER_NOTIONAL_USDT} USDT).")
                     else:
                         qty, notional = calc_qty(live_client, sym_input, total, free, current_price, current_cfg, custom_usdt=manual_amount)
                         if qty <= 0 or notional < MIN_ORDER_NOTIONAL_USDT:
-                            st.error(f"Wyliczona wartość zlecenia ({notional:.2f} USDT) jest poniżej minimum 10 USDT.")
+                            st.error(f"Calculated order value ({notional:.2f} USDT) is below minimum 10 USDT.")
                         else:
                             try:
                                 live_client.set_leverage(int(current_cfg["max_leverage"]), sym_input)
@@ -937,21 +1191,21 @@ if page == "Automatyczny Skaner i Auto-Handel":
                                 pass
                             order_side = "buy" if chosen_dir == "LONG" else "sell"
                             if current_cfg["paper_mode"]:
-                                st.success(f"[PAPER RĘCZNY] Otwarto {chosen_dir} na {sym_input} po cenie ${current_price} o wartości {notional:.2f} USDT!")
+                                st.success(f"[PAPER MANUAL] Opened {chosen_dir} on {sym_input} @ ${current_price} ({notional:.2f} USDT)")
                                 event("TRADE", f"[PAPER RĘCZNY] {chosen_dir} {sym_input} notional={notional:.2f} USDT")
                             else:
                                 ord_res = market_order(live_client, sym_input, order_side, qty, reference_price=current_price)
-                                st.success(f"Sukces! Ręcznie otwarto {chosen_dir} na {sym_input} (ID: {ord_res.get('id')})")
+                                st.success(f"Opened {chosen_dir} on {sym_input} (ID: {ord_res.get('id')})")
                                 event("TRADE", f"Ręczna decyzja: {chosen_dir} {sym_input} qty={qty} notional={notional:.2f} USDT")
                 except Exception as exc:
-                    st.error(f"Błąd składania zlecenia ręcznego dla {sym_input}: {exc}")
+                    st.error(f"Order error for {sym_input}: {exc}")
 
     st.divider()
-    st.markdown("### Skaner Rynku (Ustawiony rygorystycznie według wolumenu)")
+    st.markdown(f"### {tr('scanner_h3')}")
     try:
         ex = exchange_client(current_cfg["exchange"], "", "", "", current_cfg["market_type"])
         scan_limit_val = int(current_cfg.get("scan_limit_count", 10))
-        ranked = ranked_symbols(ex, scan_limit_val)
+        ranked = ranked_symbols(ex, scan_limit_val, from_bg=False)
         symbols = [x[0] for x in ranked]
         volume_map = dict(ranked)
         live_prices = fetch_live_prices(ex, symbols)
@@ -959,6 +1213,7 @@ if page == "Automatyczny Skaner i Auto-Handel":
         tfs = [tf for tf in current_cfg.get("timeframes", ["4h", "1d"]) if tf in TF_OPTIONS]
 
         all_signals = []
+        signal_map_for_exit = {}
         for symbol in symbols:
             live_px = live_prices.get(symbol)
             for tf in tfs:
@@ -968,38 +1223,47 @@ if page == "Automatyczny Skaner i Auto-Handel":
                     res["price"] = live_px
                 all_signals.append(res)
 
+                if symbol not in signal_map_for_exit:
+                    signal_map_for_exit[symbol] = res["signal"]
+                elif res["signal"] in ("LONG", "SHORT"):
+                    signal_map_for_exit[symbol] = res["signal"]
+
+        if connected and api_ok and active and current_cfg.get("close_on_neutral", True):
+            for msg in manage_neutral_exits(client, active, signal_map_for_exit, current_cfg):
+                st.info(msg)
+
         all_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
 
         df_scanner = pd.DataFrame([{
             "Symbol": item["symbol"],
-            "Interwał": item["tf"],
-            "Sygnał": item["signal"],
-            "Cena": item["price"],
-            "Close świecy": item.get("candle_close"),
-            "Wolumen 24h (USDT)": round(item["volume_24h_usdt"], 2),
+            "TF": item["tf"],
+            "Signal": item["signal"],
+            "Price": item["price"],
+            "Close": item.get("candle_close"),
+            "24h Vol (USDT)": round(item["volume_24h_usdt"], 2),
             "ADX": round(item["adx"], 1) if item["adx"] is not None else 0.0,
             "RSI": round(item["rsi"], 1) if item["rsi"] is not None else 0.0,
-            "Komunikat": item["reason"]
+            "Info": item["reason"],
         } for item in all_signals])
 
         if not df_scanner.empty:
-            st.markdown("#### Zestawienie skanera (Posortowane ściśle wg największego wolumenu)")
+            st.markdown(f"#### {tr('scanner_h4')}")
             st.dataframe(df_scanner, use_container_width=True, hide_index=True)
         else:
-            st.warning("Skaner nie zwrócił wyników.")
+            st.warning("Scanner returned no results.")
 
     except Exception as exc:
-        st.error(f"Błąd analizy rynków: {exc}")
+        st.error(f"Scanner error: {exc}")
     finally:
         gc.collect()
 
     st.divider()
-    st.markdown("### Awaryjne zamknięcie wszystkich pozycji")
-    st.warning("To polecenie wysyła prawdziwe zlecenia rynkowe.")
-    if st.button("ZAMKNIJ WSZYSTKIE POZYCJE"):
+    st.markdown(f"### {tr('kill_h3')}")
+    st.warning(tr("kill_warn"))
+    if st.button(tr("kill_btn")):
         try:
             if not (api_key_saved and secret_saved):
-                raise RuntimeError("Brak kluczy API.")
+                raise RuntimeError("Missing API keys.")
             client = exchange_client(ex_id, api_key_saved, secret_saved, passphrase_saved, cfg["market_type"])
             outcomes = []
             for pos in active_positions(client):
@@ -1009,16 +1273,15 @@ if page == "Automatyczny Skaner i Auto-Handel":
                 side = "sell" if str(pos.get("side") or "").lower() in ("long", "buy") else "buy"
                 try:
                     order = market_order(client, symbol, side, qty, reduce_only=True)
-                    outcomes.append(f"{symbol}: wysłano zamknięcie; order={order.get('id')}")
+                    outcomes.append(f"{symbol}: closed; order={order.get('id')}")
                 except Exception as exc:
-                    outcomes.append(f"{symbol}: BŁĄD: {exc}")
+                    outcomes.append(f"{symbol}: ERROR: {exc}")
             for line in outcomes:
                 event("KILL", line)
-            st.write("\n".join(outcomes) if outcomes else "Brak aktywnych pozycji.")
+            st.write("\n".join(outcomes) if outcomes else tr("no_pos"))
         except Exception as exc:
-            st.error(f"Zamknięcie awaryjne nie powiodło się: {exc}")
+            st.error(f"Emergency close failed: {exc}")
 
-    # PEWNY MECHANIZM AUTOMATYCZNEGO ODŚWIEŻANIA STRONY (BEZ ZAWASZCZANIA FRAGMENTÓW)
     if cfg.get("auto_refresh", True):
         time.sleep(refresh_sec)
         st.rerun()
@@ -1026,64 +1289,64 @@ if page == "Automatyczny Skaner i Auto-Handel":
 
 # -------------------- Ustawienia strategii --------------------
 
-
-if page == "Ustawienia Strategii":
-    st.subheader("Ustawienia strategii i ryzyka")
+if page == tr("page_strategy"):
+    st.subheader(tr("page_strategy"))
     if "selected_tf_edit" not in st.session_state:
         st.session_state["selected_tf_edit"] = "1d"
-    selected_tf = st.selectbox("Interwał do edycji", TF_OPTIONS, index=TF_OPTIONS.index(st.session_state["selected_tf_edit"]))
+    selected_tf = st.selectbox("TF", TF_OPTIONS, index=TF_OPTIONS.index(st.session_state["selected_tf_edit"]))
     st.session_state["selected_tf_edit"] = selected_tf
     base = cfg["tf_settings"].get(selected_tf, DEFAULT_TF_SETTINGS[selected_tf])
     with st.form("cfgform"):
         left, right = st.columns(2)
         with left:
-            exchange_name = st.selectbox("Giełda", ["bitget", "binanceusdm", "bybit", "okx"], index=(["bitget", "binanceusdm", "bybit", "okx"].index(cfg["exchange"]) if cfg["exchange"] in ["bitget", "binanceusdm", "bybit", "okx"] else 0), key="cfg_exchange_select")
-            market_type = st.selectbox("Rynek", ["swap", "future"], index=0 if cfg["market_type"] == "swap" else 1, key="cfg_market_type_select")
-            scan_limit = st.slider("Liczba skanowanych par (Top według wolumenu)", 5, 200, int(cfg.get("scan_limit_count", 10)), key="cfg_scan_limit")
-            timeframes = st.multiselect("Interwały skanowania", TF_OPTIONS, default=[x for x in cfg.get("timeframes", ["4h", "1d"]) if x in TF_OPTIONS], key="cfg_timeframes_multiselect")
-            candle_limit = st.slider("Liczba świec do analizy", 100, 250, min(250, int(cfg.get("candle_limit", 150))), key="cfg_candle_limit")
+            exchange_name = st.selectbox("Exchange / Giełda", ["bitget", "binanceusdm", "bybit", "okx"], index=(["bitget", "binanceusdm", "bybit", "okx"].index(cfg["exchange"]) if cfg["exchange"] in ["bitget", "binanceusdm", "bybit", "okx"] else 0), key="cfg_exchange_select")
+            market_type = st.selectbox("Market / Rynek", ["swap", "future"], index=0 if cfg["market_type"] == "swap" else 1, key="cfg_market_type_select")
+            scan_limit = st.slider("Top volume pairs", 5, 200, int(cfg.get("scan_limit_count", 10)), key="cfg_scan_limit")
+            timeframes = st.multiselect("Timeframes / Interwały", TF_OPTIONS, default=[x for x in cfg.get("timeframes", ["4h", "1d"]) if x in TF_OPTIONS], key="cfg_timeframes_multiselect")
+            candle_limit = st.slider("Candles / Liczba świec", 100, 250, min(250, int(cfg.get("candle_limit", 150))), key="cfg_candle_limit")
         with right:
-            risk = st.number_input("Maks. ryzyko na pozycję (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
-            max_notional = st.number_input("Maks. wartość pozycji (USDT)", 10.0, 100000.0, float(cfg["max_notional_usdt"]), key="cfg_max_notional")
-            max_positions = st.number_input("Maks. liczba otwartych pozycji", 1, 20, int(cfg["max_positions"]), key="cfg_max_positions")
-            max_leverage = st.number_input("Maksymalna dźwignia", 1, 50, int(cfg["max_leverage"]), key="cfg_max_leverage")
-            enable_roe = st.checkbox("Włącz aktywne zarządzanie TP/SL (ROE)", bool(cfg.get("enable_roe", True)), key="cfg_enable_roe")
-            sl_roe = st.slider("Stop Loss — ROE (%)", 1, 95, int(cfg["sl_roe"]), 1, help="Próba zamknięcia pozycji przy ROE równym minus tej wartości.", key="cfg_sl_roe")
-            tp_roe = st.slider("Take Profit — ROE (%)", 1, 500, int(cfg["tp_roe"]), 1, help="Próba zamknięcia pozycji przy ROE równym tej dodatniej wartości.", key="cfg_tp_roe")
-            allow_long = st.checkbox("Pozwól na LONG", bool(cfg["allow_long"]), key="cfg_allow_long")
-            allow_short = st.checkbox("Pozwól na SHORT", bool(cfg["allow_short"]), key="cfg_allow_short")
+            risk = st.number_input("Max risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
+            max_notional = st.number_input("Max notional (USDT)", 10.0, 100000.0, float(cfg["max_notional_usdt"]), key="cfg_max_notional")
+            max_positions = st.number_input("Max open positions", 1, 20, int(cfg["max_positions"]), key="cfg_max_positions")
+            max_leverage = st.number_input("Max leverage", 1, 50, int(cfg["max_leverage"]), key="cfg_max_leverage")
+            enable_roe = st.checkbox("TP / SL (ROE)", bool(cfg.get("enable_roe", True)), key="cfg_enable_roe")
+            close_on_neutral_cfg = st.checkbox(tr("close_neutral_chk"), bool(cfg.get("close_on_neutral", True)), help=tr("close_neutral_help"), key="cfg_close_on_neutral")
+            sl_roe = st.slider("Stop Loss — ROE (%)", 1, 95, int(cfg["sl_roe"]), 1, key="cfg_sl_roe")
+            tp_roe = st.slider("Take Profit — ROE (%)", 1, 500, int(cfg["tp_roe"]), 1, key="cfg_tp_roe")
+            allow_long = st.checkbox("Allow LONG", bool(cfg["allow_long"]), key="cfg_allow_long")
+            allow_short = st.checkbox("Allow SHORT", bool(cfg["allow_short"]), key="cfg_allow_short")
 
-        st.markdown(f"### Parametry bazowe dla {selected_tf}")
+        st.markdown(f"### {selected_tf}")
         c1, c2, c3 = st.columns(3)
         with c1:
-            fast = st.slider("EMA szybka", 2, 100, int(base["ema_fast"]), 1, key=f"ema_fast_{selected_tf}")
+            fast = st.slider("EMA fast", 2, 100, int(base["ema_fast"]), 1, key=f"ema_fast_{selected_tf}")
         with c2:
-            slow = st.slider("EMA wolna", 3, 300, int(base["ema_slow"]), 1, key=f"ema_slow_{selected_tf}")
+            slow = st.slider("EMA slow", 3, 300, int(base["ema_slow"]), 1, key=f"ema_slow_{selected_tf}")
         with c3:
-            adx = st.number_input("Minimalny ADX", 0.0, 100.0, float(base["adx_threshold"]), key=f"adx_threshold_{selected_tf}")
+            adx = st.number_input("Min ADX", 0.0, 100.0, float(base["adx_threshold"]), key=f"adx_threshold_{selected_tf}")
 
-        st.markdown("#### Ustawienia RSI")
+        st.markdown("#### RSI")
         r1, r2, r3 = st.columns(3)
         with r1:
-            rsi_period = st.number_input("RSI okres", 2, 100, int(base.get("rsi_period", 14)), 1, key=f"rsi_period_{selected_tf}")
+            rsi_period = st.number_input("RSI period", 2, 100, int(base.get("rsi_period", 14)), 1, key=f"rsi_period_{selected_tf}")
         with r2:
-            rsi_long_min = st.number_input("RSI LONG — minimum", 0.0, 100.0, float(base.get("rsi_long_min", 45.0)), 1.0, key=f"rsi_long_min_{selected_tf}")
+            rsi_long_min = st.number_input("RSI LONG min", 0.0, 100.0, float(base.get("rsi_long_min", 45.0)), 1.0, key=f"rsi_long_min_{selected_tf}")
         with r3:
-            rsi_long_max = st.number_input("RSI LONG — maksimum", 0.0, 100.0, float(base.get("rsi_long_max", 75.0)), 1.0, key=f"rsi_long_max_{selected_tf}")
+            rsi_long_max = st.number_input("RSI LONG max", 0.0, 100.0, float(base.get("rsi_long_max", 75.0)), 1.0, key=f"rsi_long_max_{selected_tf}")
         r4, r5 = st.columns(2)
         with r4:
-            rsi_short_min = st.number_input("RSI SHORT — minimum", 0.0, 100.0, float(base.get("rsi_short_min", 25.0)), 1.0, key=f"rsi_short_min_{selected_tf}")
+            rsi_short_min = st.number_input("RSI SHORT min", 0.0, 100.0, float(base.get("rsi_short_min", 25.0)), 1.0, key=f"rsi_short_min_{selected_tf}")
         with r5:
-            rsi_short_max = st.number_input("RSI SHORT — maksimum", 0.0, 100.0, float(base.get("rsi_short_max", 55.0)), 1.0, key=f"rsi_short_max_{selected_tf}")
+            rsi_short_max = st.number_input("RSI SHORT max", 0.0, 100.0, float(base.get("rsi_short_max", 55.0)), 1.0, key=f"rsi_short_max_{selected_tf}")
 
-        save = st.form_submit_button("ZAPISZ USTAWIENIA", use_container_width=True)
+        save = st.form_submit_button("SAVE / ZAPISZ", use_container_width=True)
         if save:
             if fast >= slow:
-                st.error("EMA szybka musi być mniejsza od EMA wolnej.")
+                st.error("EMA fast must be < EMA slow.")
             elif rsi_long_min >= rsi_long_max:
-                st.error("RSI LONG: minimum musi być mniejsze od maksimum.")
+                st.error("RSI LONG min must be < max.")
             elif rsi_short_min >= rsi_short_max:
-                st.error("RSI SHORT: minimum musi być mniejsze od maksimum.")
+                st.error("RSI SHORT min must be < max.")
             else:
                 cfg.update(
                     exchange=exchange_name,
@@ -1096,6 +1359,7 @@ if page == "Ustawienia Strategii":
                     max_positions=int(max_positions),
                     max_leverage=int(max_leverage),
                     enable_roe=enable_roe,
+                    close_on_neutral=close_on_neutral_cfg,
                     sl_roe=float(sl_roe),
                     tp_roe=float(tp_roe),
                     allow_long=allow_long,
@@ -1118,100 +1382,123 @@ if page == "Ustawienia Strategii":
                 get_candles.clear()
                 st.cache_data.clear()
                 gc.collect()
-                st.success("Zapisano ustawienia.")
+                st.success("OK")
                 st.rerun()
 
 
 # -------------------- Połączenie API --------------------
 
-
-if page == "Połączenie API":
-    st.subheader("Połączenie z giełdą")
+if page == tr("page_api"):
+    st.subheader(tr("page_api"))
     with st.form("credentials"):
-        exchange_choice = st.selectbox("Giełda", ["bitget", "binanceusdm", "bybit", "okx"], index=(["bitget", "binanceusdm", "bybit", "okx"].index(ex_id) if ex_id in ["bitget", "binanceusdm", "bybit", "okx"] else 0))
+        exchange_choice = st.selectbox("Exchange / Giełda", ["bitget", "binanceusdm", "bybit", "okx"], index=(["bitget", "binanceusdm", "bybit", "okx"].index(ex_id) if ex_id in ["bitget", "binanceusdm", "bybit", "okx"] else 0))
         api_key_input = st.text_input("API Key", value=api_key_saved, type="password")
         secret_input = st.text_input("Secret Key", value=secret_saved, type="password")
-        passphrase_input = st.text_input("Passphrase / Hasło", value=passphrase_saved, type="password")
-        submit_creds = st.form_submit_button("ZAPISZ KLUCZE API", use_container_width=True)
+        passphrase_input = st.text_input("Passphrase", value=passphrase_saved, type="password")
+        submit_creds = st.form_submit_button("SAVE API KEYS / ZAPISZ KLUCZE", use_container_width=True)
         if submit_creds:
             if not current_user_id:
-                st.error("Musisz być zalogowany, aby zapisać klucze.")
+                st.error("Login required.")
             else:
                 save_creds(current_user_id, exchange_choice, api_key_input.strip(), secret_input.strip(), passphrase_input.strip())
                 exchange_client.clear()
-                st.success("Klucze API zostały zapisane pomyślnie.")
+                st.success("OK")
                 st.rerun()
 
 
 # -------------------- Dziennik --------------------
 
-
-if page == "Dziennik":
-    st.subheader("Dziennik zdarzeń i transakcji bota")
+if page == tr("page_logs"):
+    st.subheader(tr("page_logs"))
     col_del1, col_del2 = st.columns([4, 1])
     with col_del2:
-        if st.button("Wyczyść dziennik", use_container_width=True):
+        if st.button("Clear / Wyczyść", use_container_width=True):
             try:
                 with db() as con:
                     con.execute("DELETE FROM events")
                     con.commit()
-                st.success("Wyczyszczono dziennik zdarzeń.")
                 st.rerun()
             except Exception as exc:
-                st.error(f"Nie udało się wyczyścić dziennika: {exc}")
+                st.error(f"Error: {exc}")
     try:
         with db() as con:
             rows = con.execute("SELECT ts, level, message FROM events ORDER BY id DESC LIMIT 100").fetchall()
             if rows:
                 st.dataframe(pd.DataFrame([dict(r) for r in rows]), use_container_width=True, hide_index=True)
             else:
-                st.info("Brak wpisów w dzienniku.")
+                st.info("No log entries.")
     except Exception as exc:
-        st.error(f"Nie udało się wczytać dziennika: {exc}")
+        st.error(f"Error: {exc}")
 
 
 # -------------------- Regulamin i Instrukcja --------------------
 
+if page == tr("page_guide"):
+    st.subheader(tr("page_guide"))
+    if get_lang() == "en":
+        st.markdown("""
+        ### Welcome to Bitget-SaaS Futures
 
-if page == "Regulamin i Instrukcja":
-    st.subheader("Regulamin i Instrukcja Obsługi")
-    st.markdown("""
-    ### Witaj w Bitget-SaaS Futures
+        Automated futures trading application.
+        - **Volume Scanner:** Scans selected top USDT pairs on configured timeframes.
+        - **Neutral / Reversal Exit:** Closes open positions when the trend signal turns NEUTRAL or reverses direction.
+        - **Paper Mode:** Simulates signals without placing live orders on the exchange.
+        - **Auto-Trade:** Automatically opens and manages positions 24/7.
+        """)
+    else:
+        st.markdown("""
+        ### Witaj w Bitget-SaaS Futures
 
-    System automatycznego handlu kontraktami futures.
-    - Skaner Wolumenowy: Analizuje wyłącznie wybraną liczbę topowych kryptowalut (np. Top 10/20) o największym obrocie USDT wyłącznie na interwałach zaznaczonych w konfiguracji.
-    - Odwrócenie Trendu: Jeśli kierunek sygnału zmieni się na przeciwny (np. z LONG na SHORT), bot automatycznie zamyka dotychczasową pozycję rynkowo.
-    - Tryb Paper: Pozwala testować sygnały bez otwierania prawdziwych pozycji na giełdzie.
-    - Auto-Trade: Po włączeniu bot sam dba o otwieranie i zamykanie pozycji 24/7.
-    """)
+        System automatycznego handlu kontraktami futures.
+        - **Skaner Wolumenowy:** Analizuje wybraną liczbę topowych kryptowalut o największym obrocie USDT na zaznaczonych interwałach.
+        - **Zamknięcie na NEUTRALNY / Odwrócenie:** Zamyka otwartą pozycję, gdy sygnał trendu przechodzi w `NEUTRALNY` lub zmienia kierunek na przeciwny.
+        - **Tryb Paper:** Pozwala testować sygnały bez otwierania prawdziwych pozycji na giełdzie.
+        - **Auto-Trade:** Po włączeniu bot automatycznie otwiera i zamyka pozycje 24/7.
+        """)
 
 
 # -------------------- Panel Administratora --------------------
 
-
-if page == "Panel Administratora" and is_user_admin():
-    st.subheader("Panel Administratora - Zarządzanie Użytkownikami")
+if page == tr("page_admin") and is_user_admin():
+    st.subheader(tr("admin_h3"))
     try:
         with db() as con:
-            users = con.execute("SELECT id, username, email, stripe_paid, subscription FROM users").fetchall()
-            if users:
-                df_users = pd.DataFrame([dict(u) for u in users])
-                st.dataframe(df_users, use_container_width=True, hide_index=True)
-                selected_uid = st.number_input("ID użytkownika do aktywacji subskrypcji", min_value=1, step=1)
-                if st.button("Aktywuj subskrypcję dla wybranego ID"):
+            users = con.execute("SELECT id, username, email, stripe_paid, subscription FROM users ORDER BY id ASC").fetchall()
+        if users:
+            df_users = pd.DataFrame([dict(u) for u in users])
+            st.dataframe(df_users, use_container_width=True, hide_index=True)
+
+            col_act, col_del = st.columns(2)
+            with col_act:
+                selected_uid = st.number_input(tr("admin_activate_lbl"), min_value=1, step=1, key="admin_act_uid")
+                if st.button(tr("admin_activate_btn"), use_container_width=True):
                     with db() as con:
-                        con.execute("UPDATE users SET stripe_paid=1 WHERE id=?", (selected_uid,))
+                        con.execute("UPDATE users SET stripe_paid=1 WHERE id=?", (int(selected_uid),))
                         con.commit()
-                    st.success(f"Aktywowano subskrypcję dla użytkownika ID: {selected_uid}")
+                    st.success(f"ID: {selected_uid}")
                     st.rerun()
-            else:
-                st.info("Brak zarejestrowanych użytkowników.")
+
+            with col_del:
+                st.markdown(f"#### {tr('admin_delete_h4')}")
+                del_uid = st.number_input(tr("admin_delete_lbl"), min_value=1, step=1, key="admin_del_uid")
+                del_confirm = st.checkbox(tr("admin_delete_confirm"), key="admin_del_confirm")
+                if st.button(tr("admin_delete_btn"), use_container_width=True):
+                    if not del_confirm:
+                        st.warning(tr("admin_delete_missing"))
+                    else:
+                        ok, msg = delete_user_account(int(del_uid))
+                        if ok:
+                            st.success(msg)
+                            st.rerun()
+                        else:
+                            st.error(msg)
+        else:
+            st.info("No registered users.")
     except Exception as exc:
-        st.error(f"Błąd panelu admina: {exc}")
+        st.error(f"Admin panel error: {exc}")
 
 
-# -------------------- AUTONOMICZNY WĄTEK TŁA (24/7 na Hetznerze) --------------------
-
+# -------------------- AUTONOMICZNY WĄTEK TŁA (24/7) --------------------
 
 def background_loop():
     while True:
@@ -1237,7 +1524,7 @@ def background_loop():
                 active = active_positions(client)
 
             scan_limit = int(cfg.get("scan_limit_count", 10))
-            ranked = ranked_symbols(client, scan_limit)
+            ranked = ranked_symbols(client, scan_limit, from_bg=True)
             symbols = [x[0] for x in ranked]
             volume_map = dict(ranked)
             live_prices = fetch_live_prices(client, symbols)
@@ -1263,12 +1550,11 @@ def background_loop():
                     if res["signal"] in ("LONG", "SHORT"):
                         valid_signals.append(res)
 
-            manage_signal_reversals(client, active, all_signals, cfg)
+            manage_neutral_exits(client, active, all_signals, cfg)
 
             active = active_positions(client)
             max_pos = int(cfg.get("max_positions", 3))
 
-            # PRIORYTET WOLUMENU W TLE: Najpierw największy wolumen 24h
             valid_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
 
             seen_symbols = set()
@@ -1318,3 +1604,4 @@ if "bg_thread_started" not in st.session_state:
     st.session_state["bg_thread_started"] = True
     t = threading.Thread(target=background_loop, daemon=True)
     t.start()
+
