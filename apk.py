@@ -230,6 +230,8 @@ DEFAULTS = {
     "sl_roe": 20.0,
     "tp_roe": 40.0,
     "enable_roe": True,
+    "close_on_neutral": True,
+    "neutral_confirm_cycles": 2,
     "timeframes": ["4h", "1d"],
     "tf_settings": DEFAULT_TF_SETTINGS,
     "auto_refresh": True,
@@ -241,6 +243,8 @@ DEFAULTS = {
     "allow_long": True,
     "scan_limit_count": 10,
 }
+
+NEUTRAL_STREAK = {}
 
 st.markdown(
     """<style>
@@ -679,6 +683,7 @@ def manage_position_exits(ex, positions, cfg):
             order = market_order(ex, symbol, close_side, qty, reduce_only=True)
             msg = f"{reason}: {side.upper()} {symbol}; order_id={order.get('id')}"
             event("TRADE", msg)
+            NEUTRAL_STREAK.pop(symbol, None)
             set_pair_cooldown(symbol, reason, 1800)
             closed.append(msg)
         except Exception as exc:
@@ -688,27 +693,58 @@ def manage_position_exits(ex, positions, cfg):
 
 def manage_signal_reversals(ex, positions, all_signals, cfg):
     closed_messages = []
+    close_on_neutral = bool(cfg.get("close_on_neutral", True))
+    confirm_cycles = max(1, int(cfg.get("neutral_confirm_cycles", 2)))
+    active_syms = {p.get("symbol") for p in positions if p.get("symbol")}
+
+    for sym in list(NEUTRAL_STREAK.keys()):
+        if sym not in active_syms:
+            NEUTRAL_STREAK.pop(sym, None)
+
     for pos in positions:
         sym = pos.get("symbol")
         pos_side = str(pos.get("side") or "").lower()
+        if not sym or pos_side not in ("long", "short"):
+            continue
+
         current_sig = all_signals.get(sym, "NEUTRALNY")
+        qty = abs(asfloat(pos.get("contracts")))
+        if qty <= 0:
+            continue
 
-        if (pos_side == "long" and current_sig == "SHORT") or (pos_side == "short" and current_sig == "LONG"):
-            qty = abs(asfloat(pos.get("contracts")))
-            close_side = "sell" if pos_side == "long" else "buy"
-            try:
-                if cfg.get("paper_mode", True):
-                    msg = f"[PAPER ODWRÓCENIE] Zamknięto {pos_side.upper()} na {sym} z powodu odwrócenia sygnału na {current_sig}"
-                    event("TRADE", msg)
-                else:
-                    ord_res = market_order(ex, sym, close_side, qty, reduce_only=True)
-                    msg = f"[REAL ODWRÓCENIE] Zamknięto {pos_side.upper()} na {sym} (Odwrócenie na {current_sig}), ID: {ord_res.get('id')}"
-                    event("TRADE", msg)
+        is_reversal = (pos_side == "long" and current_sig == "SHORT") or (
+            pos_side == "short" and current_sig == "LONG"
+        )
+        is_neutral_exit = close_on_neutral and current_sig == "NEUTRALNY"
 
-                set_pair_cooldown(sym, "SIGNAL_REVERSAL", 1800)
-                closed_messages.append(msg)
-            except Exception as exc:
-                event("ERROR", f"Nie udało się zamknąć pozycji przy odwróceniu dla {sym}: {exc}")
+        if is_reversal:
+            NEUTRAL_STREAK.pop(sym, None)
+            reason_tag = f"ODWRÓCENIE na {current_sig}"
+        elif is_neutral_exit:
+            streak = NEUTRAL_STREAK.get(sym, 0) + 1
+            NEUTRAL_STREAK[sym] = streak
+            if streak < confirm_cycles:
+                continue
+            reason_tag = f"TREND NEUTRALNY ({streak}/{confirm_cycles})"
+        else:
+            NEUTRAL_STREAK.pop(sym, None)
+            continue
+
+        close_side = "sell" if pos_side == "long" else "buy"
+        try:
+            if cfg.get("paper_mode", True):
+                msg = f"[PAPER {reason_tag}] Zamknięto {pos_side.upper()} na {sym}"
+                event("TRADE", msg)
+            else:
+                ord_res = market_order(ex, sym, close_side, qty, reduce_only=True)
+                msg = f"[REAL {reason_tag}] Zamknięto {pos_side.upper()} na {sym}, ID: {ord_res.get('id')}"
+                event("TRADE", msg)
+
+            NEUTRAL_STREAK.pop(sym, None)
+            set_pair_cooldown(sym, "SIGNAL_EXIT", 1800)
+            closed_messages.append(msg)
+        except Exception as exc:
+            event("ERROR", f"Nie udało się zamknąć pozycji ({reason_tag}) dla {sym}: {exc}")
     return closed_messages
 
 
@@ -917,7 +953,6 @@ with st.sidebar:
         "admin": tr("page_admin"),
     }
     selected_page_key = st.radio(tr("nav"), page_keys, format_func=lambda k: page_labels[k])
-    page = page_labels[selected_page_key]
     st.divider()
     if is_user_admin():
         st.success(tr("admin_ok"))
@@ -1220,6 +1255,8 @@ if selected_page_key == "strat":
             enable_roe = st.checkbox("Enable TP/SL (ROE)", bool(cfg.get("enable_roe", True)), key="cfg_enable_roe")
             sl_roe = st.slider("Stop Loss — ROE (%)", 1, 95, int(cfg["sl_roe"]), 1, key="cfg_sl_roe")
             tp_roe = st.slider("Take Profit — ROE (%)", 1, 500, int(cfg["tp_roe"]), 1, key="cfg_tp_roe")
+            close_on_neutral = st.checkbox("Close on NEUTRAL trend", bool(cfg.get("close_on_neutral", True)), key="cfg_close_on_neutral")
+            neutral_confirm_cycles = st.number_input("Neutral cycles to confirm close", 1, 10, int(cfg.get("neutral_confirm_cycles", 2)), 1, key="cfg_neutral_confirm_cycles")
             allow_long = st.checkbox("Allow LONG", bool(cfg["allow_long"]), key="cfg_allow_long")
             allow_short = st.checkbox("Allow SHORT", bool(cfg["allow_short"]), key="cfg_allow_short")
 
@@ -1264,6 +1301,8 @@ if selected_page_key == "strat":
                     enable_roe=enable_roe,
                     sl_roe=float(sl_roe),
                     tp_roe=float(tp_roe),
+                    close_on_neutral=bool(close_on_neutral),
+                    neutral_confirm_cycles=int(neutral_confirm_cycles),
                     allow_long=allow_long,
                     allow_short=allow_short,
                 )
@@ -1334,6 +1373,7 @@ if selected_page_key == "rules":
     ### Bitget-SaaS Futures
     - **PL / EN**: Switch language in the sidebar or on the login screen.
     - **Manual orders**: Order size applies strictly to that single order.
+    - **Close on NEUTRAL**: Automatically closes open positions after N consecutive neutral scan cycles (configurable in Strategy Settings).
     - **Paper / Auto-Trade**: Test safely in Paper mode before enabling live Auto-Trade.
     """)
 
@@ -1389,17 +1429,25 @@ def background_loop():
             valid_signals = []
             for symbol in symbols:
                 live_px = live_prices.get(symbol)
+                sym_signals = []
                 for tf in tfs:
                     res = signal_for_symbol(cfg_bg, symbol, tf)
                     res["volume_24h_usdt"] = volume_map.get(symbol, 0.0)
                     if live_px and live_px > 0:
                         res["price"] = live_px
-                    if symbol not in all_signals or res["signal"] in ("LONG", "SHORT"):
-                        all_signals[symbol] = res["signal"]
+                    sym_signals.append(res["signal"])
                     if res["signal"] in ("LONG", "SHORT"):
                         valid_signals.append(res)
+                if "LONG" in sym_signals and "SHORT" not in sym_signals:
+                    all_signals[symbol] = "LONG"
+                elif "SHORT" in sym_signals and "LONG" not in sym_signals:
+                    all_signals[symbol] = "SHORT"
+                else:
+                    all_signals[symbol] = "NEUTRALNY"
 
-            manage_signal_reversals(client, active_bg, all_signals, cfg_bg)
+            for msg in manage_signal_reversals(client, active_bg, all_signals, cfg_bg):
+                event("TRADE", msg)
+            active_bg = active_positions(client)
 
             max_pos = int(cfg_bg.get("max_positions", 3))
             valid_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
