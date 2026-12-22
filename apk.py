@@ -243,6 +243,9 @@ DEFAULTS = {
     "allow_short": True,
     "allow_long": True,
     "scan_limit_count": 10,
+    "use_sr_filter": True,
+    "sr_lookback": 50,
+    "sr_buffer_pct": 1.2,
 }
 
 NEUTRAL_STREAK = {}
@@ -491,17 +494,55 @@ def effective_tf_cfg(cfg, tf):
         "rsi_max": float(base.get("rsi_max", 70.0)),
     }
 
+def find_support_resistance(df, lookback=50, window=3):
+    """
+    Zwraca (nearest_support, nearest_resistance) na podstawie lokalnych szczytów/dołków.
+    Pomija ostatnią niezamkniętą świecę.
+    """
+    if len(df) < max(20, window * 2 + 5):
+        return None, None
+
+    hist = df.iloc[-(lookback + 1):-1].reset_index(drop=True)
+    if len(hist) < window * 2 + 1:
+        return None, None
+
+    current_price = float(hist["close"].iloc[-1])
+    highs = hist["high"].values
+    lows = hist["low"].values
+
+    resistances = []
+    supports = []
+
+    for i in range(window, len(hist) - window):
+        if highs[i] == max(highs[i - window : i + window + 1]):
+            resistances.append(float(highs[i]))
+        if lows[i] == min(lows[i - window : i + window + 1]):
+            supports.append(float(lows[i]))
+
+    if not resistances:
+        resistances.append(float(np.max(highs)))
+    if not supports:
+        supports.append(float(np.min(lows)))
+
+    above = [r for r in resistances if r >= current_price]
+    nearest_res = min(above) if above else max(resistances)
+
+    below = [s for s in supports if s <= current_price]
+    nearest_sup = max(below) if below else min(supports)
+
+    return nearest_sup, nearest_res
+
 def signal_for_symbol(cfg, symbol, timeframe):
     try:
         t = effective_tf_cfg(cfg, timeframe)
         raw = get_candles(cfg["exchange"], cfg["market_type"], symbol, timeframe, cfg["candle_limit"])
         d = indicators(raw, t["ema_fast"], t["ema_slow"], t["rsi_period"])
         if len(d) < max(35, t["ema_slow"] + 5, t["rsi_period"] + 5):
-            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": None, "candle_close": None, "adx": None, "rsi": None, "reason": "Za mało świec"}
+            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": None, "candle_close": None, "adx": None, "rsi": None, "support": None, "resistance": None, "reason": "Za mało świec"}
 
         r_prev = d.iloc[-2]
         if not all(pd.notna(r_prev[x]) and np.isfinite(float(r_prev[x])) for x in ["close", "open", "ema_fast", "ema_slow", "adx", "rsi"]):
-            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": asfloat(r_prev["close"]), "candle_close": asfloat(r_prev["close"]), "adx": None, "rsi": None, "reason": "Brak danych wskaźników"}
+            return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": asfloat(r_prev["close"]), "candle_close": asfloat(r_prev["close"]), "adx": None, "rsi": None, "support": None, "resistance": None, "reason": "Brak danych wskaźników"}
 
         close_val = float(r_prev["close"])
         open_val = float(r_prev["open"])
@@ -512,6 +553,18 @@ def signal_for_symbol(cfg, symbol, timeframe):
         trend_up = ema_f > ema_s
         trend_down = ema_f < ema_s
         adx_ok = adx_val >= t["adx_threshold"]
+
+        # --- FILTR OPORU / WSPARCIA (S/R) ---
+        use_sr = bool(cfg.get("use_sr_filter", True))
+        sr_lookback = int(cfg.get("sr_lookback", 50))
+        sr_buffer_pct = float(cfg.get("sr_buffer_pct", 1.2))
+        support_lvl, resistance_lvl = find_support_resistance(d, lookback=sr_lookback, window=3)
+
+        dist_to_res_pct = ((resistance_lvl - close_val) / close_val * 100.0) if (resistance_lvl and close_val > 0) else 999.0
+        dist_to_sup_pct = ((close_val - support_lvl) / close_val * 100.0) if (support_lvl and close_val > 0) else 999.0
+
+        not_near_resistance = (not use_sr) or (dist_to_res_pct >= sr_buffer_pct)
+        not_near_support = (not use_sr) or (dist_to_sup_pct >= sr_buffer_pct)
 
         deviation_pct = abs(close_val - ema_f) / ema_f * 100.0
         not_overextended = deviation_pct <= 4.5
@@ -533,11 +586,15 @@ def signal_for_symbol(cfg, symbol, timeframe):
             reasons.append("RSI LONG niespełnione / brak rosnącego momentum")
         if trend_down and not short_rsi_ok:
             reasons.append("RSI SHORT niespełnione / dołek lub brak spadku")
+        if trend_up and not not_near_resistance:
+            reasons.append(f"Blisko oporu {resistance_lvl:.4f} (+{dist_to_res_pct:.2f}%)")
+        if trend_down and not not_near_support:
+            reasons.append(f"Blisko wsparcia {support_lvl:.4f} (-{dist_to_sup_pct:.2f}%)")
         if not trend_up and not trend_down:
             reasons.append("EMA trend neutralny")
 
-        long_ok = bool(cfg["allow_long"] and trend_up and adx_ok and long_rsi_ok and not_overextended and not is_exhausted_top)
-        short_ok = bool(cfg["allow_short"] and trend_down and adx_ok and short_rsi_ok and not_overextended)
+        long_ok = bool(cfg["allow_long"] and trend_up and adx_ok and long_rsi_ok and not_overextended and not is_exhausted_top and not_near_resistance)
+        short_ok = bool(cfg["allow_short"] and trend_down and adx_ok and short_rsi_ok and not_overextended and not_near_support)
         reason_str = "OK" if (long_ok or short_ok) else (", ".join(reasons) if reasons else "Warunki niespełnione")
         return {
             "symbol": symbol,
@@ -547,10 +604,12 @@ def signal_for_symbol(cfg, symbol, timeframe):
             "candle_close": close_val,
             "adx": adx_val,
             "rsi": rsi_val,
+            "support": support_lvl,
+            "resistance": resistance_lvl,
             "reason": reason_str,
         }
     except Exception as exc:
-        return {"symbol": symbol, "tf": timeframe, "signal": "BŁĄD", "price": None, "candle_close": None, "adx": None, "rsi": None, "reason": str(exc)[:180]}
+        return {"symbol": symbol, "tf": timeframe, "signal": "BŁĄD", "price": None, "candle_close": None, "adx": None, "rsi": None, "support": None, "resistance": None, "reason": str(exc)[:180]}
     finally:
         gc.collect()
 
@@ -756,7 +815,6 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     contract_size = asfloat(market.get("contractSize")) or 1.0
     min_amount = asfloat(((market.get("limits") or {}).get("amount") or {}).get("min"))
 
-    # Ustawiona kwota (z panelu ręcznego lub risk_usdt) to maksymalny margin (depozyt) na 1 pozycję.
     desired_margin = max(0.0, float(custom_usdt if custom_usdt is not None else cfg.get("risk_usdt", 10.0)))
     max_margin = min(desired_margin, free_usdt * 0.95)
     target_notional = max_margin * leverage
@@ -767,7 +825,6 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     raw_qty = target_notional / (price * contract_size)
     qty = _floor_qty_to_market(ex, symbol, raw_qty)
 
-    # Twardy bezpiecznik: jeśli zaokrąglenie w górę / min_amount przekracza max_margin, zbij qty
     if qty > 0:
         est_margin = (qty * price * contract_size) / leverage
         if est_margin > max_margin * 1.02:
@@ -1187,6 +1244,8 @@ if selected_page_key == "dash":
             "Signal": item["signal"],
             "Price": item["price"],
             "Close": item.get("candle_close"),
+            "Support": round(item["support"], 6) if item.get("support") is not None else None,
+            "Resistance": round(item["resistance"], 6) if item.get("resistance") is not None else None,
             "24h Vol (USDT)": round(item["volume_24h_usdt"], 2),
             "ADX": round(item["adx"], 1) if item["adx"] is not None else 0.0,
             "RSI": round(item["rsi"], 1) if item["rsi"] is not None else 0.0,
@@ -1247,6 +1306,9 @@ if selected_page_key == "strat":
             scan_limit = st.slider("Top pairs by volume", 5, 200, int(cfg.get("scan_limit_count", 10)), key="cfg_scan_limit")
             timeframes = st.multiselect("Timeframes", TF_OPTIONS, default=[x for x in cfg.get("timeframes", ["4h", "1d"]) if x in TF_OPTIONS], key="cfg_timeframes_multiselect")
             candle_limit = st.slider("Candles", 100, 250, min(250, int(cfg.get("candle_limit", 150))), key="cfg_candle_limit")
+            use_sr_filter = st.checkbox("Filtr linii oporu/wsparcia (S/R)", bool(cfg.get("use_sr_filter", True)), key="cfg_use_sr_filter")
+            sr_lookback = st.slider("Liczba świec do S/R", 20, 120, int(cfg.get("sr_lookback", 50)), key="cfg_sr_lookback")
+            sr_buffer_pct = st.number_input("Bufor od oporu/wsparcia (%)", 0.1, 10.0, float(cfg.get("sr_buffer_pct", 1.2)), step=0.1, key="cfg_sr_buffer_pct")
         with right:
             risk = st.number_input("Max risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
             max_positions = st.number_input("Max open positions", 1, 20, int(cfg["max_positions"]), key="cfg_max_positions")
@@ -1304,6 +1366,9 @@ if selected_page_key == "strat":
                     neutral_confirm_cycles=int(neutral_confirm_cycles),
                     allow_long=allow_long,
                     allow_short=allow_short,
+                    use_sr_filter=bool(use_sr_filter),
+                    sr_lookback=int(sr_lookback),
+                    sr_buffer_pct=float(sr_buffer_pct),
                 )
                 cfg["tf_settings"][selected_tf] = {
                     "ema_fast": int(fast),
