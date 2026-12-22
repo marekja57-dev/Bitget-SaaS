@@ -756,19 +756,29 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     contract_size = asfloat(market.get("contractSize")) or 1.0
     min_amount = asfloat(((market.get("limits") or {}).get("amount") or {}).get("min"))
 
-    # Ustawiona kwota (z panelu ręcznego lub risk_usdt) jest traktowana jako maksymalny margin (depozyt) na pozycję,
-    # a nie jako dodatkowy mnożnik przez stop_fraction.
+    # Ustawiona kwota (z panelu ręcznego lub risk_usdt) to maksymalny margin (depozyt) na 1 pozycję.
     desired_margin = max(0.0, float(custom_usdt if custom_usdt is not None else cfg.get("risk_usdt", 10.0)))
-    capped_margin = min(desired_margin, free_usdt * 0.95)
-    target = capped_margin * leverage
+    max_margin = min(desired_margin, free_usdt * 0.95)
+    target_notional = max_margin * leverage
 
-    target = max(MIN_ORDER_NOTIONAL_USDT, target)
-    raw_qty = target / (price * contract_size)
+    if target_notional < MIN_ORDER_NOTIONAL_USDT:
+        return 0.0, 0.0
+
+    raw_qty = target_notional / (price * contract_size)
     qty = _floor_qty_to_market(ex, symbol, raw_qty)
+
+    # Twardy bezpiecznik: jeśli zaokrąglenie w górę / min_amount przekracza max_margin, zbij qty
+    if qty > 0:
+        est_margin = (qty * price * contract_size) / leverage
+        if est_margin > max_margin * 1.02:
+            safe_raw_qty = (max_margin * leverage) / (price * contract_size)
+            qty = _floor_qty_to_market(ex, symbol, safe_raw_qty)
+
     if min_amount > qty:
         min_notional = min_amount * price * contract_size
-        if min_notional <= target * 1.25:
+        if (min_notional / leverage) <= max_margin * 1.05:
             qty = _floor_qty_to_market(ex, symbol, min_amount)
+
     notional = qty * price * contract_size
     if not np.isfinite(qty) or qty <= 0 or notional < MIN_ORDER_NOTIONAL_USDT:
         return 0.0, 0.0
@@ -1478,4 +1488,3 @@ if "bg_thread_started" not in st.session_state:
     st.session_state["bg_thread_started"] = True
     t = threading.Thread(target=background_loop, daemon=True)
     t.start()
-
