@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 import sqlite3
@@ -96,7 +97,7 @@ I18N = {
         "no_pos": "Brak otwartych pozycji.",
         "no_api": "Brak połączenia API - podaj klucze w zakładce Połączenie API.",
         "manual_title": "Ręczny Panel Sterowania (Wszystkie pary z giełdy)",
-        "manual_caption": "Wybierz parę i kwotę dla pojedynczego zlecenia, a kierunek wybierz bezpośrednio kliknięciem przycisku LONG lub SHORT.",
+        "manual_caption": "Wybierz parę i kwotę (margin) dla pojedynczego zlecenia, a kierunek wybierz bezpośrednio kliknięciem przycisku LONG lub SHORT.",
         "pair_label": "Wybierz parę kryptowalut",
         "amount_label": "Kwota dla tego zlecenia (USDT)",
         "open_long": "Otwórz ręczny LONG",
@@ -176,7 +177,7 @@ I18N = {
         "no_pos": "No open positions.",
         "no_api": "No API connection - enter keys in API Connection tab.",
         "manual_title": "Manual Control Panel (All exchange pairs)",
-        "manual_caption": "Choose a pair and size for this single order, then pick direction directly with LONG or SHORT.",
+        "manual_caption": "Choose a pair and margin size for this single order, then pick direction directly with LONG or SHORT.",
         "pair_label": "Select crypto pair",
         "amount_label": "Order size (USDT)",
         "open_long": "Open manual LONG",
@@ -289,7 +290,6 @@ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     unsafe_allow_html=True,
 )
 
-
 # -------------------- Baza danych --------------------
 
 def db():
@@ -305,12 +305,10 @@ def db():
     con.commit()
     return con
 
-
 def password_hash(password, salt=None):
     salt = salt or secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 240000).hex()
     return f"pbkdf2${salt}${digest}"
-
 
 def verify_password(stored, password):
     if stored == password:
@@ -323,7 +321,6 @@ def verify_password(stored, password):
         return hmac.compare_digest(check, digest), False
     except Exception:
         return False, False
-
 
 def load_cfg():
     cfg = json.loads(json.dumps(DEFAULTS))
@@ -341,12 +338,10 @@ def load_cfg():
         logging.exception("Nie udało się wczytać ustawień")
     return cfg
 
-
 def save_cfg(cfg):
     with db() as con:
         con.execute("INSERT INTO settings(k,v) VALUES('main',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (json.dumps(cfg, ensure_ascii=False),))
         con.commit()
-
 
 def event(level, message):
     message = str(message)[:1500]
@@ -355,14 +350,12 @@ def event(level, message):
         con.execute("INSERT INTO events(ts,level,message) VALUES(?,?,?)", (datetime.now(timezone.utc).isoformat(), str(level), message))
         con.commit()
 
-
 def set_pair_cooldown(symbol, reason, seconds=1800):
     if not symbol:
         return
     with db() as con:
         con.execute("INSERT INTO pair_cooldowns(symbol, closed_at, reason) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET closed_at=excluded.closed_at, reason=excluded.reason", (str(symbol), time.time(), str(reason)))
         con.commit()
-
 
 def pair_cooldown_remaining(symbol, seconds=1800):
     if not symbol:
@@ -382,14 +375,12 @@ def pair_cooldown_remaining(symbol, seconds=1800):
         logging.exception("Nie udało się sprawdzić blokady pary %s", symbol)
         return int(seconds)
 
-
 def load_creds(user_id):
     if not user_id:
         return ("bitget", "", "", "")
     with db() as con:
         row = con.execute("SELECT exchange,api_key,secret,password FROM user_credentials WHERE user_id=?", (user_id,)).fetchone()
         return tuple(row) if row else ("bitget", "", "", "")
-
 
 def save_creds(user_id, exchange, api_key, secret, passphrase):
     if not user_id:
@@ -398,12 +389,10 @@ def save_creds(user_id, exchange, api_key, secret, passphrase):
         con.execute("INSERT INTO user_credentials(user_id,exchange,api_key,secret,password) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET exchange=excluded.exchange, api_key=excluded.api_key,secret=excluded.secret,password=excluded.password", (user_id, exchange, api_key, secret, passphrase))
         con.commit()
 
-
 def create_stripe_checkout_url():
     if not STRIPE_CHECKOUT_FALLBACK.startswith("https://buy.stripe.com/"):
         raise ValueError("Ustaw prawidłowy aktywny link płatności Stripe.")
     return STRIPE_CHECKOUT_FALLBACK
-
 
 # -------------------- Giełda --------------------
 
@@ -413,7 +402,6 @@ def asfloat(value):
         return number if np.isfinite(number) else 0.0
     except (TypeError, ValueError):
         return 0.0
-
 
 @st.cache_resource(show_spinner=False)
 def exchange_client(ex_id, api_key, secret, passphrase, market_type):
@@ -433,13 +421,11 @@ def exchange_client(ex_id, api_key, secret, passphrase, market_type):
         opts["password"] = passphrase
     return cls(opts)
 
-
 @st.cache_data(ttl=20, max_entries=500, show_spinner=False)
 def get_candles(ex_id, market_type, symbol, timeframe, limit):
     ex = exchange_client(ex_id, "", "", "", market_type)
     rows = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=int(limit))
     return pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
-
 
 def fetch_live_prices(ex, symbols):
     prices = {}
@@ -459,7 +445,6 @@ def fetch_live_prices(ex, symbols):
             if px > 0:
                 prices[sym] = px
     return prices
-
 
 def indicators(df, fast, slow, rsi_period=14):
     d = df.copy()
@@ -489,7 +474,6 @@ def indicators(df, fast, slow, rsi_period=14):
     d["adx"] = dx.ewm(alpha=1 / 14, adjust=False).mean()
     return d
 
-
 def effective_tf_cfg(cfg, tf):
     base = cfg.get("tf_settings", {}).get(tf, DEFAULT_TF_SETTINGS.get(tf, DEFAULT_TF_SETTINGS["1h"]))
     fast = max(2, int(round(float(base["ema_fast"]))))
@@ -506,7 +490,6 @@ def effective_tf_cfg(cfg, tf):
         "rsi_min": float(base.get("rsi_min", 30.0)),
         "rsi_max": float(base.get("rsi_max", 70.0)),
     }
-
 
 def signal_for_symbol(cfg, symbol, timeframe):
     try:
@@ -571,7 +554,6 @@ def signal_for_symbol(cfg, symbol, timeframe):
     finally:
         gc.collect()
 
-
 def balance_usdt(ex, positions=None):
     balance = ex.fetch_balance() or {}
     row = balance.get("USDT") if isinstance(balance.get("USDT"), dict) else {}
@@ -622,13 +604,33 @@ def balance_usdt(ex, positions=None):
             free = total
     return max(0.0, free), max(0.0, total)
 
-
 def active_positions(ex):
     return [p for p in (ex.fetch_positions() or []) if abs(asfloat(p.get("contracts"))) > 0]
 
+def _floor_qty_to_market(ex, symbol, raw_qty):
+    raw_qty = max(0.0, float(raw_qty))
+    if raw_qty <= 0:
+        return 0.0
+    try:
+        market = ex.market(symbol)
+        step = asfloat(((market.get("precision") or {}).get("amount")))
+        if step > 0:
+            # W CCXT precision może być liczbą miejsc dziesiętnych (np. 0, 1, 2) lub krokiem
+            if step < 1:
+                qty = math.floor(raw_qty / step) * step
+            else:
+                factor = 10 ** int(step)
+                qty = math.floor(raw_qty * factor) / factor
+            return float(ex.amount_to_precision(symbol, qty))
+    except Exception:
+        pass
+    try:
+        return float(ex.amount_to_precision(symbol, raw_qty))
+    except Exception:
+        return raw_qty
 
-def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None):
-    qty = float(ex.amount_to_precision(symbol, qty))
+def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None, max_notional_usdt=None):
+    qty = _floor_qty_to_market(ex, symbol, qty)
     if not np.isfinite(qty) or qty <= 0:
         raise ValueError("Ilość zlecenia jest nieprawidłowa.")
     if not reduce_only:
@@ -636,11 +638,15 @@ def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None)
         if price <= 0:
             raise ValueError("Brak prawidłowej ceny do sprawdzenia wartości pozycji.")
         market = ex.market(symbol)
-        notional = qty * price * (asfloat(market.get("contractSize")) or 1.0)
+        contract_size = asfloat(market.get("contractSize")) or 1.0
+        notional = qty * price * contract_size
         if not np.isfinite(notional) or notional < MIN_ORDER_NOTIONAL_USDT:
             raise ValueError(f"Wartość zlecenia {notional:.4f} USDT jest poniżej minimum 10 USDT.")
+        if max_notional_usdt is not None and asfloat(max_notional_usdt) > 0:
+            cap = asfloat(max_notional_usdt)
+            if notional > cap * 1.02:
+                raise ValueError(f"Wartość zlecenia {notional:.2f} USDT przekracza limit {cap:.2f} USDT.")
     return ex.create_order(symbol, "market", side, qty, None, {"reduceOnly": True} if reduce_only else {})
-
 
 def manage_position_exits(ex, positions, cfg):
     sl_roe = max(5.0, float(cfg.get("sl_roe", 20.0)))
@@ -689,7 +695,6 @@ def manage_position_exits(ex, positions, cfg):
         except Exception as exc:
             event("ERROR", f"{reason}: nie udało się zamknąć {symbol}: {exc}")
     return closed
-
 
 def manage_signal_reversals(ex, positions, all_signals, cfg):
     closed_messages = []
@@ -747,11 +752,15 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
             event("ERROR", f"Nie udało się zamknąć pozycji ({reason_tag}) dla {sym}: {exc}")
     return closed_messages
 
-
 def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
+    """
+    Zwraca (qty, notional_usdt).
+    Zarówno dla trybu ręcznego (custom_usdt), jak i automatycznego (risk_usdt)
+    traktujemy kwotę jako DOCELOWY MARGIN (depozyt na pozycję), a notional = margin * leverage,
+    z twardym ograniczeniem do wolnego depozytu i max_notional_usdt (jeśli ustawione < 1e8).
+    """
     price = asfloat(price)
     leverage = max(1, int(cfg.get("max_leverage", 10)))
-    sl_roe = float(cfg.get("sl_roe", 20.0))
     if price <= 0 or free_usdt <= 0:
         return 0.0, 0.0
 
@@ -760,22 +769,35 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     min_amount = asfloat(((market.get("limits") or {}).get("amount") or {}).get("min"))
 
     if custom_usdt is not None:
-        order_usdt = max(0.0, float(custom_usdt))
-        target = min(order_usdt, free_usdt * leverage * 0.95)
+        desired_margin = max(0.0, float(custom_usdt))
     else:
-        risk_budget = min(max(0.0, float(cfg.get("risk_usdt", 10.0))), max(0.0, total_usdt) * 0.05)
-        stop_fraction = max(0.001, (sl_roe / 100.0) / leverage) if sl_roe > 0 else 0.02
-        target = min(risk_budget / stop_fraction, free_usdt * leverage * 0.90)
+        desired_margin = max(0.0, float(cfg.get("risk_usdt", 10.0)))
 
-    target = max(MIN_ORDER_NOTIONAL_USDT, target)
-    qty = float(ex.amount_to_precision(symbol, target / (price * contract_size)))
+    # Nie pozwól na depozyt większy niż 95% wolnych środków
+    capped_margin = min(desired_margin, free_usdt * 0.95)
+    target_notional = capped_margin * leverage
+
+    # Jeśli użytkownik ustawił sensowny max_notional_usdt (nie domyślne 1e9), respektuj go jako twardy sufit
+    cfg_max_notional = asfloat(cfg.get("max_notional_usdt"))
+    if 0 < cfg_max_notional < 1e8:
+        target_notional = min(target_notional, cfg_max_notional)
+
+    if target_notional < MIN_ORDER_NOTIONAL_USDT:
+        return 0.0, 0.0
+
+    raw_qty = target_notional / (price * contract_size)
+    qty = _floor_qty_to_market(ex, symbol, raw_qty)
+
     if min_amount > qty:
-        qty = float(ex.amount_to_precision(symbol, min_amount))
+        min_notional = min_amount * price * contract_size
+        # Nie wymuszaj min_amount, jeśli drastycznie rozwala docelowy limit (> 1.5x)
+        if min_notional <= target_notional * 1.5:
+            qty = _floor_qty_to_market(ex, symbol, min_amount)
+
     notional = qty * price * contract_size
     if not np.isfinite(qty) or qty <= 0 or notional < MIN_ORDER_NOTIONAL_USDT:
         return 0.0, 0.0
     return qty, notional
-
 
 def ranked_symbols(ex, limit_count):
     now = time.time()
@@ -826,7 +848,6 @@ def ranked_symbols(ex, limit_count):
         logging.exception("Błąd w ranked_symbols: %s", exc)
         return [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0)]
 
-
 @st.cache_data(ttl=300, show_spinner=False)
 def get_all_usdt_symbols(ex_id, market_type):
     try:
@@ -836,7 +857,6 @@ def get_all_usdt_symbols(ex_id, market_type):
         return all_syms
     except Exception:
         return ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "ADA/USDT"]
-
 
 # -------------------- Sesja / język / logowanie --------------------
 
@@ -855,14 +875,11 @@ for key, default in {
 if "session_started_at" not in st.session_state:
     st.session_state["session_started_at"] = time.time()
 
-
 def is_user_admin():
     return str(st.session_state.get("user_email", "")).strip().lower() in ADMIN_EMAILS or str(st.session_state.get("username", "")).strip().lower() == "admin"
 
-
 def is_user_paid():
     return bool(st.session_state.get("stripe_paid", 0)) or is_user_admin()
-
 
 if st.query_params.get("success") == "true":
     st.info("Powrót z płatności. Administrator potwierdzi płatność przed aktywacją dostępu.")
@@ -929,7 +946,6 @@ if not st.session_state["authenticated"]:
                         st.error("Taki login lub adres e-mail już istnieje.")
     st.stop()
 
-
 cfg = load_cfg()
 current_user_id = st.session_state.get("user_id")
 ex_id, api_key_saved, secret_saved, passphrase_saved = load_creds(current_user_id)
@@ -982,7 +998,6 @@ with st.sidebar:
         st.cache_resource.clear()
         st.success(tr("cache_cleared"))
     st.markdown(f'<div style="margin-top:20px; font-weight:bold; color:#D4AF37;">Bitget-SaaS Futures</div><div style="font-size:11px; color:#a9bdd7;">{tr("subtitle")}</div>', unsafe_allow_html=True)
-
 
 # -------------------- Pulpit --------------------
 
@@ -1149,11 +1164,13 @@ if selected_page_key == "dash":
                             except Exception:
                                 pass
                             order_side = "buy" if chosen_dir == "LONG" else "sell"
+                            cap_notional = asfloat(current_cfg.get("max_notional_usdt"))
+                            cap_arg = cap_notional if 0 < cap_notional < 1e8 else None
                             if current_cfg["paper_mode"]:
                                 st.success(f"[PAPER] {chosen_dir} {sym_input} @ ${current_price} ({notional:.2f} USDT)")
                                 event("TRADE", f"[PAPER RĘCZNY] {chosen_dir} {sym_input} notional={notional:.2f} USDT")
                             else:
-                                ord_res = market_order(live_client, sym_input, order_side, qty, reference_price=current_price)
+                                ord_res = market_order(live_client, sym_input, order_side, qty, reference_price=current_price, max_notional_usdt=cap_arg)
                                 st.success(f"OK! {chosen_dir} {sym_input} (ID: {ord_res.get('id')})")
                                 event("TRADE", f"Ręczna decyzja: {chosen_dir} {sym_input} qty={qty} notional={notional:.2f} USDT")
                 except Exception as exc:
@@ -1230,7 +1247,6 @@ if selected_page_key == "dash":
         time.sleep(refresh_sec)
         st.rerun()
 
-
 # -------------------- Ustawienia strategii --------------------
 
 if selected_page_key == "strat":
@@ -1249,7 +1265,8 @@ if selected_page_key == "strat":
             timeframes = st.multiselect("Timeframes", TF_OPTIONS, default=[x for x in cfg.get("timeframes", ["4h", "1d"]) if x in TF_OPTIONS], key="cfg_timeframes_multiselect")
             candle_limit = st.slider("Candles", 100, 250, min(250, int(cfg.get("candle_limit", 150))), key="cfg_candle_limit")
         with right:
-            risk = st.number_input("Max risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
+            risk = st.number_input("Max margin / risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
+            max_notional_cfg = st.number_input("Max position notional cap (USDT, 0 = auto)", 0.0, 1000000.0, float(cfg.get("max_notional_usdt", 0.0)) if float(cfg.get("max_notional_usdt", 0.0)) < 1e8 else 0.0, step=10.0, key="cfg_max_notional_usdt")
             max_positions = st.number_input("Max open positions", 1, 20, int(cfg["max_positions"]), key="cfg_max_positions")
             max_leverage = st.number_input("Max leverage", 1, 50, int(cfg["max_leverage"]), key="cfg_max_leverage")
             enable_roe = st.checkbox("Enable TP/SL (ROE)", bool(cfg.get("enable_roe", True)), key="cfg_enable_roe")
@@ -1288,6 +1305,7 @@ if selected_page_key == "strat":
             elif rsi_long_min >= rsi_long_max or rsi_short_min >= rsi_short_max:
                 st.error("RSI min must be < max.")
             else:
+                saved_cap = float(max_notional_cfg) if float(max_notional_cfg) > 0 else 1e9
                 cfg.update(
                     exchange=exchange_name,
                     market_type=market_type,
@@ -1295,7 +1313,7 @@ if selected_page_key == "strat":
                     timeframes=timeframes or ["4h", "1d"],
                     candle_limit=candle_limit,
                     risk_usdt=risk,
-                    max_notional_usdt=1e9,
+                    max_notional_usdt=saved_cap,
                     max_positions=int(max_positions),
                     max_leverage=int(max_leverage),
                     enable_roe=enable_roe,
@@ -1326,7 +1344,6 @@ if selected_page_key == "strat":
                 st.success(tr("cfg_saved"))
                 st.rerun()
 
-
 # -------------------- Połączenie API --------------------
 
 if selected_page_key == "api":
@@ -1344,7 +1361,6 @@ if selected_page_key == "api":
                 exchange_client.clear()
                 st.success(tr("api_saved"))
                 st.rerun()
-
 
 # -------------------- Dziennik --------------------
 
@@ -1364,7 +1380,6 @@ if selected_page_key == "log":
         else:
             st.info(tr("log_empty"))
 
-
 # -------------------- Regulamin i Instrukcja --------------------
 
 if selected_page_key == "rules":
@@ -1376,7 +1391,6 @@ if selected_page_key == "rules":
     - **Close on NEUTRAL**: Automatically closes open positions after N consecutive neutral scan cycles (configurable in Strategy Settings).
     - **Paper / Auto-Trade**: Test safely in Paper mode before enabling live Auto-Trade.
     """)
-
 
 # -------------------- Panel Administratora --------------------
 
@@ -1392,7 +1406,6 @@ if selected_page_key == "admin" and is_user_admin():
                     con2.execute("UPDATE users SET stripe_paid=1 WHERE id=?", (selected_uid,))
                     con2.commit()
                 st.rerun()
-
 
 # -------------------- AUTONOMICZNY WĄTEK TŁA --------------------
 
@@ -1479,17 +1492,18 @@ def background_loop():
                     except Exception:
                         pass
                     order_side = "buy" if sig == "LONG" else "sell"
+                    cap_notional = asfloat(cfg_bg.get("max_notional_usdt"))
+                    cap_arg = cap_notional if 0 < cap_notional < 1e8 else None
                     if cfg_bg.get("paper_mode", True):
                         event("TRADE", f"[BG PAPER] {sig} {sym} @ {price} ({notional:.2f} USDT)")
                     else:
-                        ord_res = market_order(client, sym, order_side, qty, reference_price=price)
+                        ord_res = market_order(client, sym, order_side, qty, reference_price=price, max_notional_usdt=cap_arg)
                         event("TRADE", f"[BG REAL] Otwarto {sig} na {sym} (ID: {ord_res.get('id')})")
                     set_pair_cooldown(sym, "AUTO_OPEN", 1800)
         except Exception as exc:
             logging.exception("Błąd w wątku tła: %s", exc)
         finally:
             gc.collect()
-
 
 if "bg_thread_started" not in st.session_state:
     st.session_state["bg_thread_started"] = True
