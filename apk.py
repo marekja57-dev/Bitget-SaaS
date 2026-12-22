@@ -97,7 +97,7 @@ I18N = {
         "no_pos": "Brak otwartych pozycji.",
         "no_api": "Brak połączenia API - podaj klucze w zakładce Połączenie API.",
         "manual_title": "Ręczny Panel Sterowania (Wszystkie pary z giełdy)",
-        "manual_caption": "Wybierz parę i kwotę (margin) dla pojedynczego zlecenia, a kierunek wybierz bezpośrednio kliknięciem przycisku LONG lub SHORT.",
+        "manual_caption": "Wybierz parę i kwotę dla pojedynczego zlecenia, a kierunek wybierz bezpośrednio kliknięciem przycisku LONG lub SHORT.",
         "pair_label": "Wybierz parę kryptowalut",
         "amount_label": "Kwota dla tego zlecenia (USDT)",
         "open_long": "Otwórz ręczny LONG",
@@ -177,7 +177,7 @@ I18N = {
         "no_pos": "No open positions.",
         "no_api": "No API connection - enter keys in API Connection tab.",
         "manual_title": "Manual Control Panel (All exchange pairs)",
-        "manual_caption": "Choose a pair and margin size for this single order, then pick direction directly with LONG or SHORT.",
+        "manual_caption": "Choose a pair and size for this single order, then pick direction directly with LONG or SHORT.",
         "pair_label": "Select crypto pair",
         "amount_label": "Order size (USDT)",
         "open_long": "Open manual LONG",
@@ -615,7 +615,6 @@ def _floor_qty_to_market(ex, symbol, raw_qty):
         market = ex.market(symbol)
         step = asfloat(((market.get("precision") or {}).get("amount")))
         if step > 0:
-            # W CCXT precision może być liczbą miejsc dziesiętnych (np. 0, 1, 2) lub krokiem
             if step < 1:
                 qty = math.floor(raw_qty / step) * step
             else:
@@ -629,7 +628,7 @@ def _floor_qty_to_market(ex, symbol, raw_qty):
     except Exception:
         return raw_qty
 
-def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None, max_notional_usdt=None):
+def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None):
     qty = _floor_qty_to_market(ex, symbol, qty)
     if not np.isfinite(qty) or qty <= 0:
         raise ValueError("Ilość zlecenia jest nieprawidłowa.")
@@ -638,14 +637,9 @@ def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None,
         if price <= 0:
             raise ValueError("Brak prawidłowej ceny do sprawdzenia wartości pozycji.")
         market = ex.market(symbol)
-        contract_size = asfloat(market.get("contractSize")) or 1.0
-        notional = qty * price * contract_size
+        notional = qty * price * (asfloat(market.get("contractSize")) or 1.0)
         if not np.isfinite(notional) or notional < MIN_ORDER_NOTIONAL_USDT:
             raise ValueError(f"Wartość zlecenia {notional:.4f} USDT jest poniżej minimum 10 USDT.")
-        if max_notional_usdt is not None and asfloat(max_notional_usdt) > 0:
-            cap = asfloat(max_notional_usdt)
-            if notional > cap * 1.02:
-                raise ValueError(f"Wartość zlecenia {notional:.2f} USDT przekracza limit {cap:.2f} USDT.")
     return ex.create_order(symbol, "market", side, qty, None, {"reduceOnly": True} if reduce_only else {})
 
 def manage_position_exits(ex, positions, cfg):
@@ -753,12 +747,6 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
     return closed_messages
 
 def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
-    """
-    Zwraca (qty, notional_usdt).
-    Zarówno dla trybu ręcznego (custom_usdt), jak i automatycznego (risk_usdt)
-    traktujemy kwotę jako DOCELOWY MARGIN (depozyt na pozycję), a notional = margin * leverage,
-    z twardym ograniczeniem do wolnego depozytu i max_notional_usdt (jeśli ustawione < 1e8).
-    """
     price = asfloat(price)
     leverage = max(1, int(cfg.get("max_leverage", 10)))
     if price <= 0 or free_usdt <= 0:
@@ -768,32 +756,19 @@ def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     contract_size = asfloat(market.get("contractSize")) or 1.0
     min_amount = asfloat(((market.get("limits") or {}).get("amount") or {}).get("min"))
 
-    if custom_usdt is not None:
-        desired_margin = max(0.0, float(custom_usdt))
-    else:
-        desired_margin = max(0.0, float(cfg.get("risk_usdt", 10.0)))
-
-    # Nie pozwól na depozyt większy niż 95% wolnych środków
+    # Ustawiona kwota (z panelu ręcznego lub risk_usdt) jest traktowana jako maksymalny margin (depozyt) na pozycję,
+    # a nie jako dodatkowy mnożnik przez stop_fraction.
+    desired_margin = max(0.0, float(custom_usdt if custom_usdt is not None else cfg.get("risk_usdt", 10.0)))
     capped_margin = min(desired_margin, free_usdt * 0.95)
-    target_notional = capped_margin * leverage
+    target = capped_margin * leverage
 
-    # Jeśli użytkownik ustawił sensowny max_notional_usdt (nie domyślne 1e9), respektuj go jako twardy sufit
-    cfg_max_notional = asfloat(cfg.get("max_notional_usdt"))
-    if 0 < cfg_max_notional < 1e8:
-        target_notional = min(target_notional, cfg_max_notional)
-
-    if target_notional < MIN_ORDER_NOTIONAL_USDT:
-        return 0.0, 0.0
-
-    raw_qty = target_notional / (price * contract_size)
+    target = max(MIN_ORDER_NOTIONAL_USDT, target)
+    raw_qty = target / (price * contract_size)
     qty = _floor_qty_to_market(ex, symbol, raw_qty)
-
     if min_amount > qty:
         min_notional = min_amount * price * contract_size
-        # Nie wymuszaj min_amount, jeśli drastycznie rozwala docelowy limit (> 1.5x)
-        if min_notional <= target_notional * 1.5:
+        if min_notional <= target * 1.25:
             qty = _floor_qty_to_market(ex, symbol, min_amount)
-
     notional = qty * price * contract_size
     if not np.isfinite(qty) or qty <= 0 or notional < MIN_ORDER_NOTIONAL_USDT:
         return 0.0, 0.0
@@ -1164,13 +1139,11 @@ if selected_page_key == "dash":
                             except Exception:
                                 pass
                             order_side = "buy" if chosen_dir == "LONG" else "sell"
-                            cap_notional = asfloat(current_cfg.get("max_notional_usdt"))
-                            cap_arg = cap_notional if 0 < cap_notional < 1e8 else None
                             if current_cfg["paper_mode"]:
                                 st.success(f"[PAPER] {chosen_dir} {sym_input} @ ${current_price} ({notional:.2f} USDT)")
                                 event("TRADE", f"[PAPER RĘCZNY] {chosen_dir} {sym_input} notional={notional:.2f} USDT")
                             else:
-                                ord_res = market_order(live_client, sym_input, order_side, qty, reference_price=current_price, max_notional_usdt=cap_arg)
+                                ord_res = market_order(live_client, sym_input, order_side, qty, reference_price=current_price)
                                 st.success(f"OK! {chosen_dir} {sym_input} (ID: {ord_res.get('id')})")
                                 event("TRADE", f"Ręczna decyzja: {chosen_dir} {sym_input} qty={qty} notional={notional:.2f} USDT")
                 except Exception as exc:
@@ -1265,8 +1238,7 @@ if selected_page_key == "strat":
             timeframes = st.multiselect("Timeframes", TF_OPTIONS, default=[x for x in cfg.get("timeframes", ["4h", "1d"]) if x in TF_OPTIONS], key="cfg_timeframes_multiselect")
             candle_limit = st.slider("Candles", 100, 250, min(250, int(cfg.get("candle_limit", 150))), key="cfg_candle_limit")
         with right:
-            risk = st.number_input("Max margin / risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
-            max_notional_cfg = st.number_input("Max position notional cap (USDT, 0 = auto)", 0.0, 1000000.0, float(cfg.get("max_notional_usdt", 0.0)) if float(cfg.get("max_notional_usdt", 0.0)) < 1e8 else 0.0, step=10.0, key="cfg_max_notional_usdt")
+            risk = st.number_input("Max risk per position (USDT)", 1.0, 10000.0, float(cfg["risk_usdt"]), key="cfg_risk_usdt")
             max_positions = st.number_input("Max open positions", 1, 20, int(cfg["max_positions"]), key="cfg_max_positions")
             max_leverage = st.number_input("Max leverage", 1, 50, int(cfg["max_leverage"]), key="cfg_max_leverage")
             enable_roe = st.checkbox("Enable TP/SL (ROE)", bool(cfg.get("enable_roe", True)), key="cfg_enable_roe")
@@ -1305,7 +1277,6 @@ if selected_page_key == "strat":
             elif rsi_long_min >= rsi_long_max or rsi_short_min >= rsi_short_max:
                 st.error("RSI min must be < max.")
             else:
-                saved_cap = float(max_notional_cfg) if float(max_notional_cfg) > 0 else 1e9
                 cfg.update(
                     exchange=exchange_name,
                     market_type=market_type,
@@ -1313,7 +1284,7 @@ if selected_page_key == "strat":
                     timeframes=timeframes or ["4h", "1d"],
                     candle_limit=candle_limit,
                     risk_usdt=risk,
-                    max_notional_usdt=saved_cap,
+                    max_notional_usdt=1e9,
                     max_positions=int(max_positions),
                     max_leverage=int(max_leverage),
                     enable_roe=enable_roe,
@@ -1492,12 +1463,10 @@ def background_loop():
                     except Exception:
                         pass
                     order_side = "buy" if sig == "LONG" else "sell"
-                    cap_notional = asfloat(cfg_bg.get("max_notional_usdt"))
-                    cap_arg = cap_notional if 0 < cap_notional < 1e8 else None
                     if cfg_bg.get("paper_mode", True):
                         event("TRADE", f"[BG PAPER] {sig} {sym} @ {price} ({notional:.2f} USDT)")
                     else:
-                        ord_res = market_order(client, sym, order_side, qty, reference_price=price, max_notional_usdt=cap_arg)
+                        ord_res = market_order(client, sym, order_side, qty, reference_price=price)
                         event("TRADE", f"[BG REAL] Otwarto {sig} na {sym} (ID: {ord_res.get('id')})")
                     set_pair_cooldown(sym, "AUTO_OPEN", 1800)
         except Exception as exc:
