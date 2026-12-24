@@ -35,7 +35,6 @@ logging.basicConfig(
 
 STRIPE_CHECKOUT_FALLBACK = "https://buy.stripe.com/8x2dRa4CbdaXfSAf6V3oA03"
 ADMIN_EMAILS = {"marekja57@wp.pl", "admin@bot-bitget.pl"}
-
 TF_OPTIONS = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"]
 MIN_ORDER_NOTIONAL_USDT = 10.0
 
@@ -256,45 +255,42 @@ st.markdown(
 [data-testid="stHeader"] { background: rgba(3,12,29,.96); }
 [data-testid="stAppViewContainer"] .main .block-container { padding-top: 2rem; max-width: 1600px; }
 [data-testid="stSidebar"] { background: linear-gradient(180deg,#06152d,#081f42); }
-
 .brand-box {
-border: 2px solid #D4AF37;
-border-radius: 16px;
-padding: 20px;
-text-align: center;
-background: linear-gradient(145deg,#0b2318,#061225);
-margin-bottom: 25px;
+    border: 2px solid #D4AF37;
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    background: linear-gradient(145deg,#0b2318,#061225);
+    margin-bottom: 25px;
 }
 .brand { font-weight: 900; font-size: 36px; color: #D4AF37; margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; letter-spacing: 1.5px; }
 .brand-sub { font-size: 14px; color: #b9c9df; letter-spacing: 2px; text-transform: uppercase; margin-top: 5px; font-weight: 700; }
-
 div[data-testid="stMetric"], .metric-card, .status-card {
-border: 2px solid #D4AF37 !important;
-border-radius: 14px;
-padding: 18px;
-display: flex;
-flex-direction: column;
-justify-content: center;
-background: linear-gradient(145deg,#0b2318,#061225) !important;
-overflow: hidden;
+    border: 2px solid #D4AF37 !important;
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: linear-gradient(145deg,#0b2318,#061225) !important;
+    overflow: hidden;
 }
 .status-card {
-min-height: 110px;
-margin-bottom: 15px;
+    min-height: 110px;
+    margin-bottom: 15px;
 }
 .metric-label { color: #b9c9df; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
 .metric-value { color: #fff2c7; font-size: clamp(16px,1.5vw,24px); font-weight: 850; line-height: 1.2; overflow-wrap: anywhere; }
 .metric-note { color: #a9bdd7; font-size: 12px; margin-top: 6px; }
 h1, h2, h3 {
-color: #D4AF37 !important;
-font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #D4AF37 !important;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 </style>""",
     unsafe_allow_html=True,
 )
 
 # -------------------- Baza danych --------------------
-
 def db():
     con = sqlite3.connect(DB_PATH, timeout=20)
     con.row_factory = sqlite3.Row
@@ -308,10 +304,12 @@ def db():
     con.commit()
     return con
 
+
 def password_hash(password, salt=None):
     salt = salt or secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 240000).hex()
     return f"pbkdf2${salt}${digest}"
+
 
 def verify_password(stored, password):
     if stored == password:
@@ -325,6 +323,7 @@ def verify_password(stored, password):
     except Exception:
         return False, False
 
+
 def load_cfg():
     cfg = json.loads(json.dumps(DEFAULTS))
     try:
@@ -332,19 +331,21 @@ def load_cfg():
             row = con.execute("SELECT v FROM settings WHERE k='main'").fetchone()
             if row:
                 cfg.update(json.loads(row["v"]))
-        merged = json.loads(json.dumps(DEFAULT_TF_SETTINGS))
-        for tf, vals in (cfg.get("tf_settings") or {}).items():
-            if tf in merged and isinstance(vals, dict):
-                merged[tf].update(vals)
-        cfg["tf_settings"] = merged
+            merged = json.loads(json.dumps(DEFAULT_TF_SETTINGS))
+            for tf, vals in (cfg.get("tf_settings") or {}).items():
+                if tf in merged and isinstance(vals, dict):
+                    merged[tf].update(vals)
+            cfg["tf_settings"] = merged
     except Exception:
         logging.exception("Nie udało się wczytać ustawień")
     return cfg
+
 
 def save_cfg(cfg):
     with db() as con:
         con.execute("INSERT INTO settings(k,v) VALUES('main',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (json.dumps(cfg, ensure_ascii=False),))
         con.commit()
+
 
 def event(level, message):
     message = str(message)[:1500]
@@ -353,12 +354,14 @@ def event(level, message):
         con.execute("INSERT INTO events(ts,level,message) VALUES(?,?,?)", (datetime.now(timezone.utc).isoformat(), str(level), message))
         con.commit()
 
+
 def set_pair_cooldown(symbol, reason, seconds=1800):
     if not symbol:
         return
     with db() as con:
         con.execute("INSERT INTO pair_cooldowns(symbol, closed_at, reason) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET closed_at=excluded.closed_at, reason=excluded.reason", (str(symbol), time.time(), str(reason)))
         con.commit()
+
 
 def pair_cooldown_remaining(symbol, seconds=1800):
     if not symbol:
@@ -370,13 +373,14 @@ def pair_cooldown_remaining(symbol, seconds=1800):
                 return 0
             remaining = int(max(0, float(seconds) - (time.time() - float(row["closed_at"]))))
             if remaining <= 0:
-                with db() as con:
-                    con.execute("DELETE FROM pair_cooldowns WHERE symbol=?", (str(symbol),))
-                con.commit()
+                with db() as con2:
+                    con2.execute("DELETE FROM pair_cooldowns WHERE symbol=?", (str(symbol),))
+                    con2.commit()
             return remaining
     except Exception:
         logging.exception("Nie udało się sprawdzić blokady pary %s", symbol)
         return int(seconds)
+
 
 def load_creds(user_id):
     if not user_id:
@@ -385,6 +389,7 @@ def load_creds(user_id):
         row = con.execute("SELECT exchange,api_key,secret,password FROM user_credentials WHERE user_id=?", (user_id,)).fetchone()
         return tuple(row) if row else ("bitget", "", "", "")
 
+
 def save_creds(user_id, exchange, api_key, secret, passphrase):
     if not user_id:
         return
@@ -392,19 +397,21 @@ def save_creds(user_id, exchange, api_key, secret, passphrase):
         con.execute("INSERT INTO user_credentials(user_id,exchange,api_key,secret,password) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET exchange=excluded.exchange, api_key=excluded.api_key,secret=excluded.secret,password=excluded.password", (user_id, exchange, api_key, secret, passphrase))
         con.commit()
 
+
 def create_stripe_checkout_url():
     if not STRIPE_CHECKOUT_FALLBACK.startswith("https://buy.stripe.com/"):
         raise ValueError("Ustaw prawidłowy aktywny link płatności Stripe.")
     return STRIPE_CHECKOUT_FALLBACK
 
-# -------------------- Giełda --------------------
 
+# -------------------- Giełda --------------------
 def asfloat(value):
     try:
         number = float(value)
         return number if np.isfinite(number) else 0.0
     except (TypeError, ValueError):
         return 0.0
+
 
 @st.cache_resource(show_spinner=False)
 def exchange_client(ex_id, api_key, secret, passphrase, market_type):
@@ -424,11 +431,13 @@ def exchange_client(ex_id, api_key, secret, passphrase, market_type):
         opts["password"] = passphrase
     return cls(opts)
 
+
 @st.cache_data(ttl=20, max_entries=500, show_spinner=False)
 def get_candles(ex_id, market_type, symbol, timeframe, limit):
     ex = exchange_client(ex_id, "", "", "", market_type)
     rows = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=int(limit))
     return pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
+
 
 def fetch_live_prices(ex, symbols):
     prices = {}
@@ -448,6 +457,7 @@ def fetch_live_prices(ex, symbols):
             if px > 0:
                 prices[sym] = px
     return prices
+
 
 def indicators(df, fast, slow, rsi_period=14):
     d = df.copy()
@@ -477,6 +487,7 @@ def indicators(df, fast, slow, rsi_period=14):
     d["adx"] = dx.ewm(alpha=1 / 14, adjust=False).mean()
     return d
 
+
 def effective_tf_cfg(cfg, tf):
     base = cfg.get("tf_settings", {}).get(tf, DEFAULT_TF_SETTINGS.get(tf, DEFAULT_TF_SETTINGS["1h"]))
     fast = max(2, int(round(float(base["ema_fast"]))))
@@ -494,43 +505,33 @@ def effective_tf_cfg(cfg, tf):
         "rsi_max": float(base.get("rsi_max", 70.0)),
     }
 
+
 def find_support_resistance(df, lookback=50, window=3):
-    """
-    Zwraca (nearest_support, nearest_resistance) na podstawie lokalnych szczytów/dołków.
-    Pomija ostatnią niezamkniętą świecę.
-    """
     if len(df) < max(20, window * 2 + 5):
         return None, None
-
     hist = df.iloc[-(lookback + 1):-1].reset_index(drop=True)
     if len(hist) < window * 2 + 1:
         return None, None
-
     current_price = float(hist["close"].iloc[-1])
     highs = hist["high"].values
     lows = hist["low"].values
-
     resistances = []
     supports = []
-
     for i in range(window, len(hist) - window):
         if highs[i] == max(highs[i - window : i + window + 1]):
             resistances.append(float(highs[i]))
         if lows[i] == min(lows[i - window : i + window + 1]):
             supports.append(float(lows[i]))
-
     if not resistances:
         resistances.append(float(np.max(highs)))
     if not supports:
         supports.append(float(np.min(lows)))
-
     above = [r for r in resistances if r >= current_price]
     nearest_res = min(above) if above else max(resistances)
-
     below = [s for s in supports if s <= current_price]
     nearest_sup = max(below) if below else min(supports)
-
     return nearest_sup, nearest_res
+
 
 def signal_for_symbol(cfg, symbol, timeframe):
     try:
@@ -539,11 +540,9 @@ def signal_for_symbol(cfg, symbol, timeframe):
         d = indicators(raw, t["ema_fast"], t["ema_slow"], t["rsi_period"])
         if len(d) < max(35, t["ema_slow"] + 5, t["rsi_period"] + 5):
             return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": None, "candle_close": None, "adx": None, "rsi": None, "support": None, "resistance": None, "reason": "Za mało świec"}
-
         r_prev = d.iloc[-2]
         if not all(pd.notna(r_prev[x]) and np.isfinite(float(r_prev[x])) for x in ["close", "open", "ema_fast", "ema_slow", "adx", "rsi"]):
             return {"symbol": symbol, "tf": timeframe, "signal": "NEUTRALNY", "price": asfloat(r_prev["close"]), "candle_close": asfloat(r_prev["close"]), "adx": None, "rsi": None, "support": None, "resistance": None, "reason": "Brak danych wskaźników"}
-
         close_val = float(r_prev["close"])
         open_val = float(r_prev["open"])
         ema_f = float(r_prev["ema_fast"])
@@ -553,19 +552,14 @@ def signal_for_symbol(cfg, symbol, timeframe):
         trend_up = ema_f > ema_s
         trend_down = ema_f < ema_s
         adx_ok = adx_val >= t["adx_threshold"]
-
-        # --- FILTR OPORU / WSPARCIA (S/R) ---
         use_sr = bool(cfg.get("use_sr_filter", True))
         sr_lookback = int(cfg.get("sr_lookback", 50))
         sr_buffer_pct = float(cfg.get("sr_buffer_pct", 1.2))
         support_lvl, resistance_lvl = find_support_resistance(d, lookback=sr_lookback, window=3)
-
         dist_to_res_pct = ((resistance_lvl - close_val) / close_val * 100.0) if (resistance_lvl and close_val > 0) else 999.0
         dist_to_sup_pct = ((close_val - support_lvl) / close_val * 100.0) if (support_lvl and close_val > 0) else 999.0
-
         not_near_resistance = (not use_sr) or (dist_to_res_pct >= sr_buffer_pct)
         not_near_support = (not use_sr) or (dist_to_sup_pct >= sr_buffer_pct)
-
         deviation_pct = abs(close_val - ema_f) / ema_f * 100.0
         not_overextended = deviation_pct <= 4.5
         candle_body_pct = ((close_val - open_val) / open_val) * 100.0
@@ -574,7 +568,6 @@ def signal_for_symbol(cfg, symbol, timeframe):
         rsi_rising = rsi_val > float(d.iloc[-3]["rsi"]) if len(d) > 3 else True
         long_rsi_ok = (t["rsi_long_min"] <= rsi_val <= t["rsi_long_max"]) and (rsi_val < 70.0) and rsi_rising
         short_rsi_ok = (t["rsi_short_min"] <= rsi_val <= t["rsi_short_max"]) and (rsi_val > 30.0) and rsi_falling
-
         reasons = []
         if not adx_ok:
             reasons.append(f"ADX {adx_val:.1f} < {t['adx_threshold']}")
@@ -592,7 +585,6 @@ def signal_for_symbol(cfg, symbol, timeframe):
             reasons.append(f"Blisko wsparcia {support_lvl:.4f} (-{dist_to_sup_pct:.2f}%)")
         if not trend_up and not trend_down:
             reasons.append("EMA trend neutralny")
-
         long_ok = bool(cfg["allow_long"] and trend_up and adx_ok and long_rsi_ok and not_overextended and not is_exhausted_top and not_near_resistance)
         short_ok = bool(cfg["allow_short"] and trend_down and adx_ok and short_rsi_ok and not_overextended and not_near_support)
         reason_str = "OK" if (long_ok or short_ok) else (", ".join(reasons) if reasons else "Warunki niespełnione")
@@ -612,6 +604,7 @@ def signal_for_symbol(cfg, symbol, timeframe):
         return {"symbol": symbol, "tf": timeframe, "signal": "BŁĄD", "price": None, "candle_close": None, "adx": None, "rsi": None, "support": None, "resistance": None, "reason": str(exc)[:180]}
     finally:
         gc.collect()
+
 
 def balance_usdt(ex, positions=None):
     balance = ex.fetch_balance() or {}
@@ -636,12 +629,10 @@ def balance_usdt(ex, positions=None):
     free = number(row.get("free"), free_map.get("USDT"))
     used = number(row.get("used"), used_map.get("USDT"))
     total = number(row.get("total"), total_map.get("USDT"))
-
     if total is None:
         total = 0.0
     if free is None:
         free = total
-
     position_margin = 0.0
     for p in (positions or []):
         m = number(
@@ -655,7 +646,6 @@ def balance_usdt(ex, positions=None):
         if m is not None:
             position_margin += m
     allocated = max(float(used or 0.0), position_margin)
-
     if total > 0:
         if allocated > 0:
             free = max(0.0, total - allocated)
@@ -663,10 +653,12 @@ def balance_usdt(ex, positions=None):
             free = total
     return max(0.0, free), max(0.0, total)
 
+
 def active_positions(ex):
     return [p for p in (ex.fetch_positions() or []) if abs(asfloat(p.get("contracts"))) > 0]
 
-def _floor_qty_to_market(ex, symbol, raw_qty):
+
+def floorqty_to_market(ex, symbol, raw_qty):
     raw_qty = max(0.0, float(raw_qty))
     if raw_qty <= 0:
         return 0.0
@@ -687,8 +679,9 @@ def _floor_qty_to_market(ex, symbol, raw_qty):
     except Exception:
         return raw_qty
 
+
 def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None):
-    qty = _floor_qty_to_market(ex, symbol, qty)
+    qty = floorqty_to_market(ex, symbol, qty)
     if not np.isfinite(qty) or qty <= 0:
         raise ValueError("Ilość zlecenia jest nieprawidłowa.")
     if not reduce_only:
@@ -700,6 +693,7 @@ def market_order(ex, symbol, side, qty, reduce_only=False, reference_price=None)
         if not np.isfinite(notional) or notional < MIN_ORDER_NOTIONAL_USDT:
             raise ValueError(f"Wartość zlecenia {notional:.4f} USDT jest poniżej minimum 10 USDT.")
     return ex.create_order(symbol, "market", side, qty, None, {"reduceOnly": True} if reduce_only else {})
+
 
 def manage_position_exits(ex, positions, cfg):
     sl_roe = max(5.0, float(cfg.get("sl_roe", 20.0)))
@@ -728,7 +722,6 @@ def manage_position_exits(ex, positions, cfg):
             if margin_value <= 0:
                 continue
             roe = (pnl_value / margin_value) * 100.0
-
         reason = None
         if roe <= -sl_roe:
             reason = f"STOP LOSS (ROE: {roe:.2f}% <= -{sl_roe}%)"
@@ -736,7 +729,6 @@ def manage_position_exits(ex, positions, cfg):
             reason = f"TAKE PROFIT (ROE: {roe:.2f}% >= {tp_roe}%)"
         if reason is None:
             continue
-
         close_side = "sell" if side == "long" else "buy"
         try:
             order = market_order(ex, symbol, close_side, qty, reduce_only=True)
@@ -749,32 +741,28 @@ def manage_position_exits(ex, positions, cfg):
             event("ERROR", f"{reason}: nie udało się zamknąć {symbol}: {exc}")
     return closed
 
+
 def manage_signal_reversals(ex, positions, all_signals, cfg):
     closed_messages = []
     close_on_neutral = bool(cfg.get("close_on_neutral", True))
     confirm_cycles = max(1, int(cfg.get("neutral_confirm_cycles", 2)))
     active_syms = {p.get("symbol") for p in positions if p.get("symbol")}
-
     for sym in list(NEUTRAL_STREAK.keys()):
         if sym not in active_syms:
             NEUTRAL_STREAK.pop(sym, None)
-
     for pos in positions:
         sym = pos.get("symbol")
         pos_side = str(pos.get("side") or "").lower()
         if not sym or pos_side not in ("long", "short"):
             continue
-
         current_sig = all_signals.get(sym, "NEUTRALNY")
         qty = abs(asfloat(pos.get("contracts")))
         if qty <= 0:
             continue
-
         is_reversal = (pos_side == "long" and current_sig == "SHORT") or (
             pos_side == "short" and current_sig == "LONG"
         )
         is_neutral_exit = close_on_neutral and current_sig == "NEUTRALNY"
-
         if is_reversal:
             NEUTRAL_STREAK.pop(sym, None)
             reason_tag = f"ODWRÓCENIE na {current_sig}"
@@ -787,7 +775,6 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
         else:
             NEUTRAL_STREAK.pop(sym, None)
             continue
-
         close_side = "sell" if pos_side == "long" else "buy"
         try:
             if cfg.get("paper_mode", True):
@@ -797,7 +784,6 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
                 ord_res = market_order(ex, sym, close_side, qty, reduce_only=True)
                 msg = f"[REAL {reason_tag}] Zamknięto {pos_side.upper()} na {sym}, ID: {ord_res.get('id')}"
                 event("TRADE", msg)
-
             NEUTRAL_STREAK.pop(sym, None)
             set_pair_cooldown(sym, "SIGNAL_EXIT", 1800)
             closed_messages.append(msg)
@@ -805,41 +791,36 @@ def manage_signal_reversals(ex, positions, all_signals, cfg):
             event("ERROR", f"Nie udało się zamknąć pozycji ({reason_tag}) dla {sym}: {exc}")
     return closed_messages
 
+
 def calc_qty(ex, symbol, total_usdt, free_usdt, price, cfg, custom_usdt=None):
     price = asfloat(price)
     leverage = max(1, int(cfg.get("max_leverage", 10)))
     if price <= 0 or free_usdt <= 0:
         return 0.0, 0.0
-
     market = ex.market(symbol)
     contract_size = asfloat(market.get("contractSize")) or 1.0
     min_amount = asfloat(((market.get("limits") or {}).get("amount") or {}).get("min"))
-
     desired_margin = max(0.0, float(custom_usdt if custom_usdt is not None else cfg.get("risk_usdt", 10.0)))
     max_margin = min(desired_margin, free_usdt * 0.95)
     target_notional = max_margin * leverage
-
     if target_notional < MIN_ORDER_NOTIONAL_USDT:
         return 0.0, 0.0
-
     raw_qty = target_notional / (price * contract_size)
-    qty = _floor_qty_to_market(ex, symbol, raw_qty)
-
+    qty = floorqty_to_market(ex, symbol, raw_qty)
     if qty > 0:
         est_margin = (qty * price * contract_size) / leverage
         if est_margin > max_margin * 1.02:
             safe_raw_qty = (max_margin * leverage) / (price * contract_size)
-            qty = _floor_qty_to_market(ex, symbol, safe_raw_qty)
-
+            qty = floorqty_to_market(ex, symbol, safe_raw_qty)
     if min_amount > qty:
         min_notional = min_amount * price * contract_size
         if (min_notional / leverage) <= max_margin * 1.05:
-            qty = _floor_qty_to_market(ex, symbol, min_amount)
-
+            qty = floorqty_to_market(ex, symbol, min_amount)
     notional = qty * price * contract_size
     if not np.isfinite(qty) or qty <= 0 or notional < MIN_ORDER_NOTIONAL_USDT:
         return 0.0, 0.0
     return qty, notional
+
 
 def ranked_symbols(ex, limit_count):
     now = time.time()
@@ -849,7 +830,6 @@ def ranked_symbols(ex, limit_count):
     cached = st.session_state.get(cache_key)
     if cached and now - cached.get("ts", 0) < 180:
         return cached["ranked"]
-
     try:
         markets = ex.load_markets()
         candidates = [
@@ -861,7 +841,6 @@ def ranked_symbols(ex, limit_count):
         ]
         if not candidates:
             candidates = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "ADA/USDT"]
-
         ranked = []
         for offset in range(0, len(candidates), 40):
             batch = candidates[offset : offset + 40]
@@ -877,10 +856,8 @@ def ranked_symbols(ex, limit_count):
                 if volume <= 0:
                     volume = 1000.0
                 ranked.append((symbol, volume))
-
         if not ranked:
             ranked = [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0)]
-
         ranked.sort(key=lambda x: x[1], reverse=True)
         ranked = ranked[:limit_count]
         st.session_state[cache_key] = {"ts": now, "ranked": ranked}
@@ -889,6 +866,7 @@ def ranked_symbols(ex, limit_count):
     except Exception as exc:
         logging.exception("Błąd w ranked_symbols: %s", exc)
         return [("BTC/USDT", 1000000.0), ("ETH/USDT", 500000.0)]
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_all_usdt_symbols(ex_id, market_type):
@@ -900,8 +878,8 @@ def get_all_usdt_symbols(ex_id, market_type):
     except Exception:
         return ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "ADA/USDT"]
 
-# -------------------- Sesja / język / logowanie --------------------
 
+# -------------------- Sesja / język / logowanie --------------------
 for key, default in {
     "authenticated": False,
     "logged_in": False,
@@ -917,11 +895,14 @@ for key, default in {
 if "session_started_at" not in st.session_state:
     st.session_state["session_started_at"] = time.time()
 
+
 def is_user_admin():
     return str(st.session_state.get("user_email", "")).strip().lower() in ADMIN_EMAILS or str(st.session_state.get("username", "")).strip().lower() == "admin"
 
+
 def is_user_paid():
     return bool(st.session_state.get("stripe_paid", 0)) or is_user_admin()
+
 
 if st.query_params.get("success") == "true":
     st.info("Powrót z płatności. Administrator potwierdzi płatność przed aktywacją dostępu.")
@@ -930,14 +911,12 @@ if st.query_params.get("success") == "true":
 if not st.session_state["authenticated"]:
     lang_choice = st.radio(tr("lang_label"), ["pl", "en"], format_func=lambda x: "Polski" if x == "pl" else "English", horizontal=True, index=0 if st.session_state["lang"] == "pl" else 1)
     st.session_state["lang"] = lang_choice
-
     st.markdown(f"""
     <div class="brand-box">
-    <div class="brand">Bitget-SaaS</div>
-    <div class="brand-sub">{tr("subtitle")}</div>
+        <div class="brand">Bitget-SaaS</div>
+        <div class="brand-sub">{tr("subtitle")}</div>
     </div>
     """, unsafe_allow_html=True)
-
     login_tab, reg_tab = st.tabs([tr("login_tab"), tr("reg_tab")])
     with login_tab:
         with st.form("login_form"):
@@ -998,7 +977,6 @@ with st.sidebar:
     if lang_side != st.session_state["lang"]:
         st.session_state["lang"] = lang_side
         st.rerun()
-
     page_keys = ["dash", "strat", "api", "log", "rules"]
     if is_user_admin():
         page_keys.append("admin")
@@ -1018,11 +996,11 @@ with st.sidebar:
         st.success(tr("sub_ok"))
     else:
         st.warning(tr("sub_no"))
-        try:
-            st.link_button(tr("pay_btn"), create_stripe_checkout_url(), use_container_width=True)
-        except Exception as exc:
-            st.error(f"Stripe link error: {exc}")
-        st.caption("Po płatności administrator potwierdza transakcję.")
+    try:
+        st.link_button(tr("pay_btn"), create_stripe_checkout_url(), use_container_width=True)
+    except Exception as exc:
+        st.error(f"Stripe link error: {exc}")
+    st.caption("Po płatności administrator potwierdza transakcję.")
     if st.button(tr("logout"), use_container_width=True):
         for key, default in [
             ("authenticated", False),
@@ -1042,7 +1020,6 @@ with st.sidebar:
     st.markdown(f'<div style="margin-top:20px; font-weight:bold; color:#D4AF37;">Bitget-SaaS Futures</div><div style="font-size:11px; color:#a9bdd7;">{tr("subtitle")}</div>', unsafe_allow_html=True)
 
 # -------------------- Pulpit --------------------
-
 if selected_page_key == "dash":
     st.markdown(f"<h1>{tr('dash_title')}</h1>", unsafe_allow_html=True)
     st.markdown(f"### {tr('quick_panel')}")
@@ -1051,9 +1028,9 @@ if selected_page_key == "dash":
         if cfg.get("auto_trade", False):
             st.markdown(f"""
             <div class="status-card" style="border-color: #ff4b4b !important;">
-            <div class="metric-label" style="color: #ff9999;">{tr("auto_status")}</div>
-            <div class="metric-value" style="color: #ffcccc; font-size: 18px;">{tr("auto_on")}</div>
-            <div class="metric-note">{tr("auto_on_note")}</div>
+                <div class="metric-label" style="color: #ff9999;">{tr("auto_status")}</div>
+                <div class="metric-value" style="color: #ffcccc; font-size: 18px;">{tr("auto_on")}</div>
+                <div class="metric-note">{tr("auto_on_note")}</div>
             </div>
             """, unsafe_allow_html=True)
             if st.button(tr("stop_auto"), use_container_width=True):
@@ -1064,9 +1041,9 @@ if selected_page_key == "dash":
         else:
             st.markdown(f"""
             <div class="status-card">
-            <div class="metric-label">{tr("auto_status")}</div>
-            <div class="metric-value" style="color: #a3ffb4; font-size: 18px;">{tr("auto_off")}</div>
-            <div class="metric-note">{tr("auto_off_note")}</div>
+                <div class="metric-label">{tr("auto_status")}</div>
+                <div class="metric-value" style="color: #a3ffb4; font-size: 18px;">{tr("auto_off")}</div>
+                <div class="metric-note">{tr("auto_off_note")}</div>
             </div>
             """, unsafe_allow_html=True)
             if st.button(tr("start_auto"), use_container_width=True):
@@ -1080,9 +1057,9 @@ if selected_page_key == "dash":
         paper_color = "#4ba3ff" if current_paper else "#ffc04b"
         st.markdown(f"""
         <div class="status-card" style="border-color: {paper_color} !important;">
-        <div class="metric-label">{tr("exec_mode")}</div>
-        <div class="metric-value" style="font-size: 18px; color: {paper_color};">{paper_label}</div>
-        <div class="metric-note">{tr("mode_note")}</div>
+            <div class="metric-label">{tr("exec_mode")}</div>
+            <div class="metric-value" style="font-size: 18px; color: {paper_color};">{paper_label}</div>
+            <div class="metric-note">{tr("mode_note")}</div>
         </div>
         """, unsafe_allow_html=True)
         if st.button(tr("toggle_mode"), use_container_width=True):
@@ -1110,7 +1087,6 @@ if selected_page_key == "dash":
                 st.rerun()
 
     refresh_sec = max(10, int(cfg.get("refresh_seconds", 30)))
-
     current_cfg = load_cfg()
     total_balance = free_balance = session_pnl = used_margin = 0.0
     active = []
@@ -1167,7 +1143,6 @@ if selected_page_key == "dash":
     st.divider()
     st.markdown(f"### {tr('manual_title')}")
     st.caption(tr("manual_caption"))
-
     all_market_symbols = get_all_usdt_symbols(current_cfg["exchange"], current_cfg["market_type"])
     with st.form("manual_trade_form"):
         mc1, mc2 = st.columns(2)
@@ -1175,13 +1150,11 @@ if selected_page_key == "dash":
             manual_symbol = st.selectbox(tr("pair_label"), all_market_symbols, index=0 if all_market_symbols else 0)
         with mc2:
             manual_amount = st.number_input(tr("amount_label"), min_value=10.0, max_value=100000.0, value=float(current_cfg.get("risk_usdt", 10.0)), step=5.0)
-
         msub1, msub2 = st.columns(2)
         with msub1:
             submit_manual_long = st.form_submit_button(tr("open_long"), use_container_width=True)
         with msub2:
             submit_manual_short = st.form_submit_button(tr("open_short"), use_container_width=True)
-
         if submit_manual_long or submit_manual_short:
             chosen_dir = "LONG" if submit_manual_long else "SHORT"
             sym_input = manual_symbol
@@ -1226,7 +1199,6 @@ if selected_page_key == "dash":
         volume_map = dict(ranked)
         live_prices = fetch_live_prices(ex, symbols)
         tfs = [tf for tf in current_cfg.get("timeframes", ["4h", "1d"]) if tf in TF_OPTIONS]
-
         all_signals = []
         for symbol in symbols:
             live_px = live_prices.get(symbol)
@@ -1236,7 +1208,6 @@ if selected_page_key == "dash":
                 if live_px and live_px > 0:
                     res["price"] = live_px
                 all_signals.append(res)
-
         all_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
         df_scanner = pd.DataFrame([{
             "Symbol": item["symbol"],
@@ -1247,11 +1218,10 @@ if selected_page_key == "dash":
             "Support": round(item["support"], 6) if item.get("support") is not None else None,
             "Resistance": round(item["resistance"], 6) if item.get("resistance") is not None else None,
             "24h Vol (USDT)": round(item["volume_24h_usdt"], 2),
-            "ADX": round(item["adx"], 1) if item["adx"] is not None else 0.0,
-            "RSI": round(item["rsi"], 1) if item["rsi"] is not None else 0.0,
+            "ADX": round(item["adx"], 1) if item.get("adx") is not None else 0.0,
+            "RSI": round(item["rsi"], 1) if item.get("rsi") is not None else 0.0,
             "Reason": item["reason"],
         } for item in all_signals])
-
         if not df_scanner.empty:
             st.markdown(f"#### {tr('scanner_sub')}")
             st.dataframe(df_scanner, use_container_width=True, hide_index=True)
@@ -1290,7 +1260,6 @@ if selected_page_key == "dash":
         st.rerun()
 
 # -------------------- Ustawienia strategii --------------------
-
 if selected_page_key == "strat":
     st.subheader(tr("strat_title"))
     if "selected_tf_edit" not in st.session_state:
@@ -1320,7 +1289,6 @@ if selected_page_key == "strat":
             neutral_confirm_cycles = st.number_input("Neutral cycles to confirm close", 1, 10, int(cfg.get("neutral_confirm_cycles", 2)), 1, key="cfg_neutral_confirm_cycles")
             allow_long = st.checkbox("Allow LONG", bool(cfg["allow_long"]), key="cfg_allow_long")
             allow_short = st.checkbox("Allow SHORT", bool(cfg["allow_short"]), key="cfg_allow_short")
-
         st.markdown(f"### {selected_tf}")
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -1329,7 +1297,6 @@ if selected_page_key == "strat":
             slow = st.slider("EMA slow", 3, 300, int(base["ema_slow"]), 1, key=f"ema_slow_{selected_tf}")
         with c3:
             adx = st.number_input("Min ADX", 0.0, 100.0, float(base["adx_threshold"]), key=f"adx_threshold_{selected_tf}")
-
         r1, r2, r3 = st.columns(3)
         with r1:
             rsi_period = st.number_input("RSI period", 2, 100, int(base.get("rsi_period", 14)), 1, key=f"rsi_period_{selected_tf}")
@@ -1342,7 +1309,6 @@ if selected_page_key == "strat":
             rsi_short_min = st.number_input("RSI SHORT min", 0.0, 100.0, float(base.get("rsi_short_min", 25.0)), 1.0, key=f"rsi_short_min_{selected_tf}")
         with r5:
             rsi_short_max = st.number_input("RSI SHORT max", 0.0, 100.0, float(base.get("rsi_short_max", 55.0)), 1.0, key=f"rsi_short_max_{selected_tf}")
-
         if st.form_submit_button(tr("save_cfg"), use_container_width=True):
             if fast >= slow:
                 st.error("EMA fast must be < EMA slow.")
@@ -1391,7 +1357,6 @@ if selected_page_key == "strat":
                 st.rerun()
 
 # -------------------- Połączenie API --------------------
-
 if selected_page_key == "api":
     st.subheader(tr("api_title"))
     with st.form("credentials"):
@@ -1409,10 +1374,9 @@ if selected_page_key == "api":
                 st.rerun()
 
 # -------------------- Dziennik --------------------
-
 if selected_page_key == "log":
     st.subheader(tr("log_title"))
-    _, col_del2 = st.columns([4, 1])
+    col_del1, col_del2 = st.columns([4, 1])
     with col_del2:
         if st.button(tr("clear_log"), use_container_width=True):
             with db() as con:
@@ -1421,40 +1385,81 @@ if selected_page_key == "log":
             st.rerun()
     with db() as con:
         rows = con.execute("SELECT ts, level, message FROM events ORDER BY id DESC LIMIT 100").fetchall()
-        if rows:
-            st.dataframe(pd.DataFrame([dict(r) for r in rows]), use_container_width=True, hide_index=True)
-        else:
-            st.info(tr("log_empty"))
+    if rows:
+        st.dataframe(pd.DataFrame([dict(r) for r in rows]), use_container_width=True, hide_index=True)
+    else:
+        st.info(tr("log_empty"))
 
 # -------------------- Regulamin i Instrukcja --------------------
-
 if selected_page_key == "rules":
     st.subheader(tr("rules_title"))
     st.markdown("""
     ### Bitget-SaaS Futures
-    - **PL / EN**: Switch language in the sidebar or on the login screen.
-    - **Manual orders**: Order size applies strictly to that single order.
-    - **Close on NEUTRAL**: Automatically closes open positions after N consecutive neutral scan cycles (configurable in Strategy Settings).
-    - **Paper / Auto-Trade**: Test safely in Paper mode before enabling live Auto-Trade.
+    - PL / EN: Switch language in the sidebar or on the login screen.
+    - Manual orders: Order size applies strictly to that single order.
+    - Close on NEUTRAL: Automatically closes open positions after N consecutive neutral scan cycles (configurable in Strategy Settings).
+    - Paper / Auto-Trade: Test safely in Paper mode before enabling live Auto-Trade.
     """)
 
 # -------------------- Panel Administratora --------------------
-
 if selected_page_key == "admin" and is_user_admin():
     st.subheader(tr("admin_title"))
     with db() as con:
-        users = con.execute("SELECT id, username, email, stripe_paid, subscription FROM users").fetchall()
+        users = con.execute("SELECT id, username, email, stripe_paid, subscription FROM users ORDER BY id ASC").fetchall()
         if users:
             st.dataframe(pd.DataFrame([dict(u) for u in users]), use_container_width=True, hide_index=True)
-            selected_uid = st.number_input("User ID", min_value=1, step=1)
-            if st.button("Activate / Aktywuj"):
-                with db() as con2:
-                    con2.execute("UPDATE users SET stripe_paid=1 WHERE id=?", (selected_uid,))
-                    con2.commit()
+
+        selected_uid = st.number_input("User ID", min_value=1, step=1)
+
+        col_act, col_del = st.columns(2)
+        with col_act:
+            if st.button("Activate / Aktywuj", use_container_width=True):
+                con.execute("UPDATE users SET stripe_paid=1 WHERE id=?", (int(selected_uid),))
+                con.commit()
+                st.success(f"Aktywowano użytkownika ID {int(selected_uid)}.")
                 st.rerun()
 
-# -------------------- AUTONOMICZNY WĄTEK TŁA --------------------
+        with col_del:
+            confirm_del_one = st.checkbox("Potwierdzam usunięcie wybranego User ID", key="confirm_del_one")
+            if st.button("Usuń użytkownika (User ID)", use_container_width=True):
+                if not confirm_del_one:
+                    st.warning("Zaznacz potwierdzenie przed usunięciem konta.")
+                elif int(selected_uid) == int(current_user_id or -1):
+                    st.error("Nie możesz usunąć własnego konta administratora.")
+                else:
+                    target = con.execute("SELECT id, username, stripe_paid FROM users WHERE id=?", (int(selected_uid),)).fetchone()
+                    if not target:
+                        st.warning("Nie znaleziono użytkownika o takim ID.")
+                    else:
+                        con.execute("DELETE FROM user_credentials WHERE user_id=?", (int(selected_uid),))
+                        con.execute("DELETE FROM users WHERE id=?", (int(selected_uid),))
+                        con.commit()
+                        event("ADMIN", f"Usunięto użytkownika ID={target['id']} ({target['username']}, stripe_paid={target['stripe_paid']})")
+                        st.success(f"Usunięto konto {target['username']} (ID {target['id']}).")
+                        st.rerun()
 
+        st.divider()
+        st.markdown("#### Czyszczenie nieopłaconych kont (`stripe_paid = 0`)")
+        unpaid_count = con.execute("SELECT COUNT(*) AS cnt FROM users WHERE stripe_paid = 0").fetchone()["cnt"]
+        st.caption(f"Liczba kont bez opłaconej subskrypcji: {unpaid_count}")
+        confirm_del_unpaid = st.checkbox("Potwierdzam usunięcie WSZYSTKICH kont z stripe_paid = 0", key="confirm_del_unpaid")
+        if st.button("Usuń wszystkie nieopłacone konta", use_container_width=True):
+            if not confirm_del_unpaid:
+                st.warning("Zaznacz potwierdzenie przed masowym usunięciem.")
+            else:
+                unpaid_ids = [r["id"] for r in con.execute("SELECT id FROM users WHERE stripe_paid = 0").fetchall()]
+                if not unpaid_ids:
+                    st.info("Brak kont z stripe_paid = 0.")
+                else:
+                    placeholders = ",".join("?" for _ in unpaid_ids)
+                    con.execute(f"DELETE FROM user_credentials WHERE user_id IN ({placeholders})", unpaid_ids)
+                    con.execute(f"DELETE FROM users WHERE id IN ({placeholders})", unpaid_ids)
+                    con.commit()
+                    event("ADMIN", f"Usunięto {len(unpaid_ids)} nieopłaconych kont: {unpaid_ids}")
+                    st.success(f"Usunięto {len(unpaid_ids)} nieopłaconych kont.")
+                    st.rerun()
+
+# -------------------- AUTONOMICZNY WĄTEK TŁA --------------------
 def background_loop():
     while True:
         try:
@@ -1462,28 +1467,23 @@ def background_loop():
             cfg_bg = load_cfg()
             if not cfg_bg.get("auto_trade", False):
                 continue
-
             with db() as con:
                 cred = con.execute("SELECT user_id, exchange, api_key, secret, password FROM user_credentials WHERE api_key IS NOT NULL AND api_key != '' LIMIT 1").fetchone()
             if not cred:
                 continue
-
             ex_id_bg = cred["exchange"] or cfg_bg["exchange"]
             client = exchange_client(ex_id_bg, cred["api_key"], cred["secret"], cred["password"], cfg_bg["market_type"])
-
             active_bg = active_positions(client)
             if not cfg_bg.get("paper_mode", True) and active_bg:
                 for msg in manage_position_exits(client, active_bg, cfg_bg):
                     event("TRADE", msg)
                 active_bg = active_positions(client)
-
             scan_limit = int(cfg_bg.get("scan_limit_count", 10))
             ranked = ranked_symbols(client, scan_limit)
             symbols = [x[0] for x in ranked]
             volume_map = dict(ranked)
             live_prices = fetch_live_prices(client, symbols)
             tfs = [tf for tf in cfg_bg.get("timeframes", ["4h", "1d"]) if tf in TF_OPTIONS]
-
             all_signals = {}
             valid_signals = []
             for symbol in symbols:
@@ -1503,11 +1503,9 @@ def background_loop():
                     all_signals[symbol] = "SHORT"
                 else:
                     all_signals[symbol] = "NEUTRALNY"
-
             for msg in manage_signal_reversals(client, active_bg, all_signals, cfg_bg):
                 event("TRADE", msg)
             active_bg = active_positions(client)
-
             max_pos = int(cfg_bg.get("max_positions", 3))
             valid_signals.sort(key=lambda x: x.get("volume_24h_usdt", 0), reverse=True)
             seen = set()
@@ -1516,7 +1514,6 @@ def background_loop():
                 if s["symbol"] not in seen and s["symbol"] in symbols:
                     seen.add(s["symbol"])
                     unique_signals.append(s)
-
             for item in unique_signals:
                 current_positions = active_positions(client)
                 if len(current_positions) >= max_pos:
@@ -1549,7 +1546,9 @@ def background_loop():
         finally:
             gc.collect()
 
+
 if "bg_thread_started" not in st.session_state:
     st.session_state["bg_thread_started"] = True
     t = threading.Thread(target=background_loop, daemon=True)
     t.start()
+
